@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud Kitchen: Understanding Cloud Computing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#141F1A;
+    --bg-tile:#182620;
+    --surface:#20302A;
+    --surface-2:#293D34;
+    --border:rgba(242,237,228,0.14);
+    --border-strong:rgba(242,237,228,0.26);
+    --text:#F2EDE4;
+    --text-dim:#AEBDB3;
+    --copper:#C9793E;
+    --copper-light:#E8935B;
+    --teal:#4FD1C5;
+    --gold:#F2C14E;
+    --danger:#E4664A;
+    --radius:16px;
+    --radius-sm:10px;
+    --shadow:0 14px 34px rgba(0,0,0,0.4);
+    --font-display:'Fraunces', serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 42px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 42px),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit;}
+  :focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
+  .mono{font-family:var(--font-mono);}
+
+  .page{max-width:1320px; margin:0 auto; padding:2.5rem 1.5rem 4rem;}
+
+  /* ---------- SITE NAV ---------- */
+  .site-nav{
+    position:sticky; top:0; z-index:200;
+    background:rgba(32,48,42,0.9);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .site-nav-inner{
+    max-width:1320px; margin:0 auto; padding:0.8rem 1.5rem;
+    display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;
+  }
+  .site-nav-brand{
+    font-family:var(--font-display); font-weight:600; font-size:0.98rem; color:var(--text);
+    display:flex; align-items:center; gap:0.5rem; white-space:nowrap;
+  }
+  .site-nav-links{display:flex; gap:0.25rem; flex-wrap:wrap;}
+  .site-nav-link{
+    font-size:0.8rem; font-weight:500; color:var(--text-dim); padding:0.42rem 0.7rem; border-radius:8px;
+    transition:color .15s, background .15s; white-space:nowrap;
+  }
+  .site-nav-link:hover{color:var(--text); background:var(--surface-2);}
+  .site-nav-link.active{color:var(--gold); background:rgba(242,193,78,0.12); font-weight:600;}
+
+  /* ---------- HERO ---------- */
+  .hero{text-align:center; max-width:760px; margin:0 auto 2rem;}
+  .eyebrow{
+    font-family:var(--font-mono); letter-spacing:0.14em; font-size:12px;
+    color:var(--copper-light); text-transform:uppercase; margin:0 0 0.9rem;
+  }
+  .hero h1{
+    font-family:var(--font-display); font-weight:600; font-size:clamp(1.9rem, 4vw, 2.9rem);
+    line-height:1.12; margin:0 0 0.9rem; letter-spacing:-0.01em;
+  }
+  .hero-sub{color:var(--text-dim); font-size:1rem; margin:0 auto;}
+
+  /* ---------- CARD ---------- */
+  .card{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:1.1rem 1.15rem; box-shadow:var(--shadow);
+  }
+  .card h3{margin:0 0 0.6rem; font-family:var(--font-display); font-size:0.98rem; font-weight:600;}
+  .card + .card{margin-top:1rem;}
+  .placeholder{color:var(--text-dim); font-size:0.82rem; margin:0;}
+
+  /* ---------- LAYOUT ---------- */
+  .builder-layout{
+    display:grid; grid-template-columns:220px 1fr 340px; gap:1.1rem; align-items:start;
+  }
+
+  /* ---------- LEFT: CONTROLS ---------- */
+  .controls-panel{display:flex; flex-direction:column; gap:0.6rem;}
+  .scenario-btn{
+    display:flex; align-items:center; gap:0.6rem; text-align:left;
+    background:var(--surface-2); color:var(--text); border:1px solid var(--border-strong);
+    border-radius:10px; padding:0.65rem 0.8rem; font-size:0.84rem; cursor:pointer;
+    transition:border-color .15s, background .15s, transform .15s;
+  }
+  .scenario-btn:hover{transform:translateY(-1px); border-color:var(--border-strong);}
+  .scenario-btn.active{border-color:var(--gold); background:rgba(242,193,78,0.12); color:var(--gold); font-weight:600;}
+  .scenario-icon{font-size:1.2rem;}
+  .reset-btn{
+    margin-top:0.4rem; background:var(--surface-2); color:var(--text-dim); border:1px dashed var(--border-strong);
+    border-radius:10px; padding:0.6rem 0.8rem; font-size:0.82rem; cursor:pointer; transition:border-color .15s, color .15s;
+  }
+  .reset-btn:hover{color:var(--text); border-color:var(--border-strong);}
+
+  /* ---------- CENTER: STAGE ---------- */
+  .stage-card{min-height:420px; display:flex; flex-direction:column; gap:1rem;}
+  .stage-title{font-family:var(--font-display); font-size:1.05rem; font-weight:600; margin:0;}
+  .stage-desc{font-size:0.84rem; color:var(--text-dim); margin:0; line-height:1.5;}
+  .stage{
+    flex:1; display:flex; align-items:center; justify-content:center; gap:0.6rem; flex-wrap:wrap;
+    background:var(--bg-tile); border:1px dashed var(--border-strong); border-radius:var(--radius-sm);
+    padding:1.75rem 1.25rem; min-height:280px;
+  }
+  .stage-empty{color:var(--text-dim); font-size:0.9rem; text-align:center;}
+
+  .stage-node{
+    background:var(--surface-2); border:1px solid var(--border-strong); border-radius:12px;
+    padding:0.75rem 0.9rem; text-align:center; cursor:pointer; min-width:96px;
+    transition:border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .stage-node:hover{transform:translateY(-2px); border-color:var(--teal);}
+  .stage-node-icon{font-size:1.6rem;}
+  .stage-node-label{font-size:0.7rem; color:var(--text-dim); margin-top:0.3rem;}
+  .stage-node.faded{opacity:0.45;}
+  .stage-node.highlight{border-color:var(--copper-light); box-shadow:0 0 14px 2px rgba(201,121,62,0.35);}
+
+  .stage-arrow{color:var(--text-dim); font-size:1.2rem; opacity:0.6;}
+
+  .stage-group{
+    display:flex; flex-direction:column; align-items:center; gap:0.5rem;
+    border:1px dashed var(--copper-light); border-radius:14px; padding:0.9rem 0.8rem 0.7rem;
+    position:relative;
+  }
+  .stage-group-label{
+    font-family:var(--font-mono); font-size:0.62rem; color:var(--copper-light); text-transform:uppercase;
+    letter-spacing:0.05em; margin-bottom:0.2rem;
+  }
+  .stage-group-nodes{display:flex; gap:0.5rem; flex-wrap:wrap; justify-content:center;}
+
+  .stage-column{display:flex; flex-direction:column; gap:0.4rem; align-items:center;}
+
+  /* ---------- RIGHT: EXPLANATION ---------- */
+  .model-badge{
+    display:inline-block; font-family:var(--font-mono); font-size:0.8rem; font-weight:600;
+    padding:0.32rem 0.7rem; border-radius:999px; margin-bottom:0.5rem;
+    background:var(--surface-2); border:1px solid var(--copper-light); color:var(--copper-light);
+  }
+  .model-explain{font-size:0.82rem; color:var(--text-dim); margin:0; line-height:1.5;}
+
+  .pro-con-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:0.4rem;}
+  .pro-con-list li{font-size:0.8rem; color:var(--text-dim); padding-left:1.2rem; position:relative; line-height:1.4;}
+  .pro-list li::before{content:'+'; position:absolute; left:0; color:var(--teal); font-weight:700;}
+  .con-list li::before{content:'–'; position:absolute; left:0; color:var(--danger); font-weight:700;}
+
+  .equiv-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:0.4rem;}
+  .equiv-list li{
+    font-size:0.78rem; color:var(--text-dim); background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:0.4rem 0.55rem;
+  }
+  .equiv-list strong{color:var(--text); font-weight:600;}
+
+  .learn-card{min-height:90px;}
+  .learn-card .info-title{font-family:var(--font-display); font-weight:600; font-size:0.92rem; margin-bottom:0.4rem;}
+  .learn-card p{font-size:0.82rem; color:var(--text-dim); margin:0;}
+
+  /* ---------- COMPARISON TABLE ---------- */
+  .compare-section{margin-top:1.5rem;}
+  .compare-section h2{
+    font-family:var(--font-display); font-weight:600; font-size:1.35rem; margin:0 0 1rem; text-align:center;
+  }
+  .compare-table-wrap{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:1rem; box-shadow:var(--shadow); overflow-x:auto;
+  }
+  table.compare-table{width:100%; border-collapse:collapse; font-size:0.82rem; min-width:560px;}
+  .compare-table th, .compare-table td{
+    text-align:left; padding:0.6rem 0.75rem; border-bottom:1px solid var(--border);
+  }
+  .compare-table th{
+    font-family:var(--font-mono); font-size:0.7rem; text-transform:uppercase; letter-spacing:0.04em;
+    color:var(--text-dim); font-weight:600;
+  }
+  .compare-table td.feature-col{color:var(--text-dim); font-weight:500;}
+  .compare-table td, .compare-table th{transition:background .2s, color .2s;}
+  .compare-table .col-active{background:rgba(242,193,78,0.1); color:var(--text);}
+  .compare-table th.col-active{color:var(--gold);}
+
+  /* ---------- BOTTOM EXPLAINER ---------- */
+  .cloud-section{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:1.75rem; margin-top:1.25rem; box-shadow:var(--shadow);
+  }
+  .cloud-section .eyebrow{text-align:left; margin-bottom:0.6rem;}
+  .cloud-section h2{
+    font-family:var(--font-display); font-weight:600; font-size:1.5rem; margin:0 0 1rem; letter-spacing:-0.01em;
+  }
+  .cloud-grid{display:grid; grid-template-columns:1.2fr 1fr; gap:1.75rem; align-items:start;}
+  .cloud-copy p{color:var(--text-dim); font-size:0.94rem; margin:0 0 0.9rem;}
+  .cloud-copy p:last-child{margin-bottom:0;}
+  .cloud-copy strong{color:var(--text); font-weight:600;}
+  .cloud-points{display:flex; flex-direction:column; gap:0.75rem;}
+  .cloud-point{background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:0.75rem 0.9rem;}
+  .cloud-point-head{display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem;}
+  .cloud-point-icon{font-size:1.05rem;}
+  .cloud-point-title{font-weight:600; font-size:0.85rem;}
+  .cloud-point-tag{font-family:var(--font-mono); font-size:0.64rem; color:var(--copper-light); text-transform:uppercase; letter-spacing:0.04em; margin-left:auto;}
+  .cloud-point-desc{font-size:0.8rem; color:var(--text-dim); line-height:1.45;}
+
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width:1100px){
+    .builder-layout{grid-template-columns:1fr;}
+    .controls-panel{flex-direction:row; flex-wrap:wrap;}
+    .scenario-btn{flex:1 1 160px;}
+    .cloud-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="site-nav-inner">
+    <a href="index.html" class="site-nav-brand">CompuKitchen</a>
+    <div class="site-nav-links">
+      <a href="index.html" class="site-nav-link">Home</a>
+      <a href="fetch-decode-execute-kitchen.html" class="site-nav-link">CPU Kitchen</a>
+      <a href="network-builder.html" class="site-nav-link">Network Builder</a>
+      <a href="packet-postal-simulator.html" class="site-nav-link">Packet Post</a>
+      <a href="buffer-kitchen-simulator.html" class="site-nav-link">Buffers</a>
+      <a href="cloud-kitchen-simulator.html" class="site-nav-link active">Cloud Kitchen</a>
+      <a href="interrupt-kitchen-simulator.html" class="site-nav-link">Interrupts</a>
+      <a href="compression-kitchen-simulator.html" class="site-nav-link">Compression</a>
+      <a href="assembly-kitchen-simulator.html" class="site-nav-link">Assembly</a>
+    </div>
+  </div>
+</nav>
+
+<div class="page">
+
+  <header class="hero">
+    <p class="eyebrow">Renting a kitchen instead of building one</p>
+    <h1>Cloud Kitchen: Understanding Cloud Computing</h1>
+    <p class="hero-sub">Your restaurant needs a kitchen. Own one outright, rent space in a shared commercial kitchen, or lease a dedicated facility just for you — each choice is a different way computers get their computing done.</p>
+  </header>
+
+  <div class="builder-layout">
+
+    <aside class="controls-panel">
+      <button class="scenario-btn" data-scenario="traditional">
+        <span class="scenario-icon">🏠</span><span>Traditional Kitchen</span>
+      </button>
+      <button class="scenario-btn" data-scenario="public">
+        <span class="scenario-icon">🏢</span><span>Public Cloud Kitchen</span>
+      </button>
+      <button class="scenario-btn" data-scenario="private">
+        <span class="scenario-icon">🔒</span><span>Private Cloud Kitchen</span>
+      </button>
+      <button class="reset-btn" id="btn-reset">↺ Reset</button>
+    </aside>
+
+    <div class="stage-card card">
+      <h3 class="stage-title" id="stage-title">Choose a Kitchen Model</h3>
+      <p class="stage-desc" id="stage-desc">Pick Traditional, Public Cloud, or Private Cloud on the left to see how the restaurant gets its cooking done — and click on any box to learn what it represents.</p>
+      <div class="stage" id="stage">
+        <p class="stage-empty">Select a kitchen model to see the diagram.</p>
+      </div>
+    </div>
+
+    <aside class="explain-panel">
+      <div class="card">
+        <h3>Computing Model</h3>
+        <div class="model-badge" id="model-badge">—</div>
+        <p class="model-explain" id="model-explain">Select a kitchen model to see an explanation here.</p>
+      </div>
+
+      <div class="card">
+        <h3>Advantages</h3>
+        <ul class="pro-con-list pro-list" id="advantages-list"><li>—</li></ul>
+      </div>
+
+      <div class="card">
+        <h3>Disadvantages</h3>
+        <ul class="pro-con-list con-list" id="disadvantages-list"><li>—</li></ul>
+      </div>
+
+      <div class="card">
+        <h3>Real Computing Equivalent</h3>
+        <ul class="equiv-list" id="equiv-list"><li>—</li></ul>
+      </div>
+
+      <div class="card learn-card" id="learn-card">
+        <p class="placeholder">Click any box in the diagram to learn what it represents.</p>
+      </div>
+    </aside>
+
+  </div>
+
+  <section class="compare-section">
+    <h2>Live Comparison</h2>
+    <div class="compare-table-wrap">
+      <table class="compare-table" id="compare-table">
+        <thead>
+          <tr>
+            <th class="feature-col">Feature</th>
+            <th data-scenario="traditional">Traditional</th>
+            <th data-scenario="public">Public Cloud</th>
+            <th data-scenario="private">Private Cloud</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="feature-col">Hardware Ownership</td>
+            <td data-scenario="traditional">Restaurant</td>
+            <td data-scenario="public">Cloud Provider</td>
+            <td data-scenario="private">Dedicated Cloud</td>
+          </tr>
+          <tr>
+            <td class="feature-col">Cost</td>
+            <td data-scenario="traditional">High</td>
+            <td data-scenario="public">Low</td>
+            <td data-scenario="private">Medium–High</td>
+          </tr>
+          <tr>
+            <td class="feature-col">Maintenance</td>
+            <td data-scenario="traditional">Restaurant</td>
+            <td data-scenario="public">Provider</td>
+            <td data-scenario="private">Organisation</td>
+          </tr>
+          <tr>
+            <td class="feature-col">Scalability</td>
+            <td data-scenario="traditional">Limited</td>
+            <td data-scenario="public">Excellent</td>
+            <td data-scenario="private">Good</td>
+          </tr>
+          <tr>
+            <td class="feature-col">Security</td>
+            <td data-scenario="traditional">Depends on owner</td>
+            <td data-scenario="public">Shared</td>
+            <td data-scenario="private">High</td>
+          </tr>
+          <tr>
+            <td class="feature-col">Control</td>
+            <td data-scenario="traditional">Full</td>
+            <td data-scenario="public">Limited</td>
+            <td data-scenario="private">High</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="cloud-section">
+    <p class="eyebrow">Why the rented kitchen actually works as a model</p>
+    <h2>Cloud Computing, and How the Kitchen Analogy Rents It Out</h2>
+    <div class="cloud-grid">
+      <div class="cloud-copy">
+        <p><strong>Cloud computing</strong> means using computing resources — processing power, storage, software — that live on someone else's hardware, delivered to you over the internet, instead of buying and running that hardware yourself. You pay for what you use, the provider handles the physical machines, and you access it all remotely.</p>
+        <p>That's the exact decision this simulation asks the restaurant to make. Traditional Computing is the restaurant buying its own kitchen, pantry, and equipment outright — full control, full responsibility, full upfront cost, every appliance sitting idle whenever business is slow. Switching to a Cooking Company changes the deal entirely: the restaurant stops owning equipment and starts renting capacity, paying only for the cooking it actually needs.</p>
+        <p>The Public vs. Private split is really a question of <strong>who else is in the kitchen with you</strong>. A Public Cloud Kitchen is a shared commercial facility — many different restaurants send their ingredients to the same cooking company, and the equipment gets used efficiently around the clock because it's serving everyone at once. Your ingredients never mix with anyone else's, but you're sharing the underlying stoves, ovens, and staff — which is exactly how public cloud providers isolate each customer's data while running it all on the same shared hardware. A Private Cloud Kitchen removes the other tenants: one dedicated facility, reserved entirely for one restaurant, at a higher price for that exclusivity.</p>
+        <p>Notice that none of these change what the restaurant actually does — the ingredients, the recipes, the meals served to customers are identical in all three. What changes is <strong>who owns the kitchen, who maintains it, and how many other people are using it at the same time</strong>. That's the whole of cloud computing in one sentence.</p>
+      </div>
+      <div class="cloud-points">
+        <div class="cloud-point">
+          <div class="cloud-point-head"><span class="cloud-point-icon">🏗️</span><span class="cloud-point-title">Resource Ownership</span><span class="cloud-point-tag">buy vs. rent</span></div>
+          <div class="cloud-point-desc">Cloud computing shifts computing hardware from something you own and maintain to something you rent by the hour or the task.</div>
+        </div>
+        <div class="cloud-point">
+          <div class="cloud-point-head"><span class="cloud-point-icon">🧑‍🤝‍🧑</span><span class="cloud-point-title">Multi-Tenancy</span><span class="cloud-point-tag">shared, not mixed</span></div>
+          <div class="cloud-point-desc">In a public cloud, many customers share the same physical hardware while their data stays logically separated — the same kitchen, different sealed ingredient bins.</div>
+        </div>
+        <div class="cloud-point">
+          <div class="cloud-point-head"><span class="cloud-point-icon">📈</span><span class="cloud-point-title">Elastic Scale</span><span class="cloud-point-tag">rent more, instantly</span></div>
+          <div class="cloud-point-desc">A shared cooking company can add more stoves for a busy night far faster than any single restaurant could build its own — cloud resources scale up and down the same way.</div>
+        </div>
+        <div class="cloud-point">
+          <div class="cloud-point-head"><span class="cloud-point-icon">🔐</span><span class="cloud-point-title">Isolation vs. Cost</span><span class="cloud-point-tag">the private cloud trade-off</span></div>
+          <div class="cloud-point-desc">Paying for a dedicated facility trades the lower cost of sharing for exclusive control — the same trade-off private cloud customers make over public cloud.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  const SCENARIOS = {
+    traditional:{
+      label:'Traditional Computing',
+      explanation:'The restaurant owns every piece of equipment it uses — its own kitchen, pantry, and chefs. This is traditional, on-premises computing: a company buys, owns, and maintains all of its own hardware.',
+      advantages:['Full control over equipment and process','No dependency on an outside provider','Data and ingredients never leave the building'],
+      disadvantages:['High upfront cost for kitchen and equipment','Restaurant is responsible for all maintenance','Hard to scale up quickly for busy nights'],
+      equivalents:[['Restaurant','Company'],['Kitchen','On-premises computing resources'],['Pantry','Local data storage'],['Ingredients','Data'],['Chef','Processing power (CPU)'],['Meal','Processed data / output']]
+    },
+    public:{
+      label:'Public Cloud',
+      explanation:'Instead of building its own kitchen, the restaurant rents cooking facilities from a large cooking company that many other restaurants use too. Ingredients go out, meals come back — the restaurant never owns the equipment, and its ingredients stay separate from every other tenant even though the hardware is shared.',
+      advantages:['Lower cost — no need to buy a kitchen','No maintenance burden on the restaurant','Easily scalable for busy periods','Accessible from anywhere with a connection'],
+      disadvantages:['Less direct control over the facility','Shared infrastructure with other tenants','Dependent on a reliable connection to the cooking company'],
+      equivalents:[['Cooking Company','Cloud Provider'],['Shared Kitchen','Shared computing resources (multi-tenant)'],['Ingredients Sent Out','Data uploaded to the cloud'],['Other Restaurants','Other tenants sharing the same infrastructure'],['Delivery Route','Network connection to the cloud']]
+    },
+    private:{
+      label:'Private Cloud',
+      explanation:'The restaurant rents an entire professional kitchen that only it can use — no other restaurant shares the facility. This is a private cloud: resources hosted and managed by a provider, but dedicated entirely to one organisation.',
+      advantages:['Greater security — nobody else uses the facility','More control over configuration and process','Better customisation for specific needs'],
+      disadvantages:['Higher cost than public cloud','Restaurant still carries maintenance responsibility for its dedicated facility','Less cost-effective for very small organisations'],
+      equivalents:[['Dedicated Cooking Facility','Private Cloud'],['Exclusive Kitchen Access','Dedicated computing resources for one organisation'],['Delivery Route','Private, dedicated network connection']]
+    }
+  };
+
+  const CLICK_INFO = {
+    restaurant:{title:'Restaurant', desc:'Represents the company or organisation requesting computing services.'},
+    chef:{title:'Chef', desc:'Represents processing power — the CPU actually doing the work.'},
+    kitchen:{title:'Kitchen', desc:'Represents computing resources — servers, CPUs, memory, and storage doing the actual work.'},
+    pantry:{title:'Pantry / Storage', desc:'Represents data storage — where information is kept before and after processing.'},
+    ingredients:{title:'Ingredients', desc:'Represent data — the raw material that gets processed into a result.'},
+    meal:{title:'Meal', desc:'Represents processed information — the finished output delivered back to the user.'},
+    cookingCompany:{title:'Cooking Company', desc:'Represents a cloud provider — a company that owns and operates computing infrastructure on behalf of others.'},
+    customers:{title:'Customers', desc:'Represent users requesting services.'},
+    otherRestaurant:{title:'Other Restaurant', desc:'Represents another tenant sharing the same public cloud infrastructure — their data stays separate from yours even though the hardware is shared.'},
+    deliveryRoute:{title:'Delivery Route', desc:'Represents the network connection carrying data to and from the computing resources.'},
+    privateFacility:{title:'Dedicated Cooking Facility', desc:'Represents a private cloud — infrastructure hosted by a provider but reserved exclusively for one organisation.'}
+  };
+
+  let currentScenario = null;
+
+  function node(key, icon, label, extraClass){
+    const el = document.createElement('div');
+    el.className = 'stage-node' + (extraClass ? ' ' + extraClass : '');
+    el.innerHTML = `<div class="stage-node-icon">${icon}</div><div class="stage-node-label">${label}</div>`;
+    el.addEventListener('click', ()=>showClickInfo(key));
+    return el;
+  }
+  function arrow(){
+    const el = document.createElement('div');
+    el.className = 'stage-arrow';
+    el.textContent = '→';
+    return el;
+  }
+
+  function buildTraditionalStage(stage){
+    stage.appendChild(node('ingredients','🥕','Ingredients'));
+    stage.appendChild(arrow());
+
+    const group = document.createElement('div');
+    group.className = 'stage-group';
+    group.innerHTML = '<div class="stage-group-label">Restaurant owns all of this</div>';
+    const groupNodes = document.createElement('div');
+    groupNodes.className = 'stage-group-nodes';
+    groupNodes.appendChild(node('pantry','🗄️','Pantry'));
+    groupNodes.appendChild(node('kitchen','🍳','Kitchen'));
+    groupNodes.appendChild(node('chef','👨‍🍳','Chef'));
+    group.appendChild(groupNodes);
+    stage.appendChild(group);
+
+    stage.appendChild(arrow());
+    stage.appendChild(node('meal','🍽️','Meal'));
+    stage.appendChild(arrow());
+    stage.appendChild(node('customers','🧑‍🤝‍🧑','Customers'));
+  }
+
+  function buildPublicStage(stage){
+    const col = document.createElement('div');
+    col.className = 'stage-column';
+    col.appendChild(node('restaurant','🏠','Your Restaurant', 'highlight'));
+    col.appendChild(node('otherRestaurant','🏠','Other Restaurant', 'faded'));
+    col.appendChild(node('otherRestaurant','🏠','Other Restaurant', 'faded'));
+    stage.appendChild(col);
+
+    stage.appendChild(arrow());
+    stage.appendChild(node('cookingCompany','🏢','Cooking Company\n(shared)'));
+    stage.appendChild(arrow());
+    stage.appendChild(node('meal','🍽️','Meal'));
+    stage.appendChild(arrow());
+    stage.appendChild(node('customers','🧑‍🤝‍🧑','Customers'));
+  }
+
+  function buildPrivateStage(stage){
+    stage.appendChild(node('restaurant','🏠','Your Restaurant'));
+    stage.appendChild(arrow());
+    stage.appendChild(node('deliveryRoute','🚚','Delivery Route'));
+    stage.appendChild(arrow());
+    stage.appendChild(node('privateFacility','🔒','Dedicated\nCooking Facility'));
+    stage.appendChild(arrow());
+    stage.appendChild(node('meal','🍽️','Meal'));
+    stage.appendChild(arrow());
+    stage.appendChild(node('customers','🧑‍🤝‍🧑','Customers'));
+  }
+
+  function selectScenario(key){
+    currentScenario = key;
+    const data = SCENARIOS[key];
+
+    document.querySelectorAll('.scenario-btn').forEach(btn=>{
+      btn.classList.toggle('active', btn.dataset.scenario === key);
+    });
+
+    const stage = document.getElementById('stage');
+    stage.innerHTML = '';
+    if(key === 'traditional') buildTraditionalStage(stage);
+    if(key === 'public') buildPublicStage(stage);
+    if(key === 'private') buildPrivateStage(stage);
+
+    const titles = {traditional:'Traditional Kitchen', public:'Public Cloud Kitchen', private:'Private Cloud Kitchen'};
+    document.getElementById('stage-title').textContent = titles[key];
+    document.getElementById('stage-desc').textContent = data.explanation;
+
+    document.getElementById('model-badge').textContent = data.label;
+    document.getElementById('model-explain').textContent = data.explanation;
+
+    document.getElementById('advantages-list').innerHTML = data.advantages.map(a=>`<li>${a}</li>`).join('');
+    document.getElementById('disadvantages-list').innerHTML = data.disadvantages.map(d=>`<li>${d}</li>`).join('');
+    document.getElementById('equiv-list').innerHTML = data.equivalents.map(([a,b])=>`<li><strong>${a}</strong> = ${b}</li>`).join('');
+
+    document.querySelectorAll('#compare-table th, #compare-table td').forEach(cell=>{
+      cell.classList.toggle('col-active', cell.dataset.scenario === key);
+    });
+
+    hideClickInfo();
+  }
+
+  function showClickInfo(key){
+    const info = CLICK_INFO[key];
+    if(!info) return;
+    document.getElementById('learn-card').innerHTML = `<div class="info-title">${info.title}</div><p>${info.desc}</p>`;
+  }
+  function hideClickInfo(){
+    document.getElementById('learn-card').innerHTML = '<p class="placeholder">Click any box in the diagram to learn what it represents.</p>';
+  }
+
+  function resetAll(){
+    currentScenario = null;
+    document.querySelectorAll('.scenario-btn').forEach(btn=>btn.classList.remove('active'));
+    document.getElementById('stage').innerHTML = '<p class="stage-empty">Select a kitchen model to see the diagram.</p>';
+    document.getElementById('stage-title').textContent = 'Choose a Kitchen Model';
+    document.getElementById('stage-desc').textContent = 'Pick Traditional, Public Cloud, or Private Cloud on the left to see how the restaurant gets its cooking done — and click on any box to learn what it represents.';
+    document.getElementById('model-badge').textContent = '—';
+    document.getElementById('model-explain').textContent = 'Select a kitchen model to see an explanation here.';
+    document.getElementById('advantages-list').innerHTML = '<li>—</li>';
+    document.getElementById('disadvantages-list').innerHTML = '<li>—</li>';
+    document.getElementById('equiv-list').innerHTML = '<li>—</li>';
+    document.querySelectorAll('#compare-table th, #compare-table td').forEach(cell=>cell.classList.remove('col-active'));
+    hideClickInfo();
+  }
+
+  document.querySelectorAll('.scenario-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>selectScenario(btn.dataset.scenario));
+  });
+  document.getElementById('btn-reset').addEventListener('click', resetAll);
+})();
+</script>
+</body>
+</html>

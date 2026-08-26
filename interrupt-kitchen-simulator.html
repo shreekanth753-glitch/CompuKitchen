@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Interrupted: How CPU Interrupts Work</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#141F1A;
+    --bg-tile:#182620;
+    --surface:#20302A;
+    --surface-2:#293D34;
+    --border:rgba(242,237,228,0.14);
+    --border-strong:rgba(242,237,228,0.26);
+    --text:#F2EDE4;
+    --text-dim:#AEBDB3;
+    --copper:#C9793E;
+    --copper-light:#E8935B;
+    --teal:#4FD1C5;
+    --gold:#F2C14E;
+    --danger:#E4664A;
+    --radius:16px;
+    --radius-sm:10px;
+    --shadow:0 14px 34px rgba(0,0,0,0.4);
+    --font-display:'Fraunces', serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 42px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 42px),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit;}
+  :focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
+  .mono{font-family:var(--font-mono);}
+
+  .page{max-width:1320px; margin:0 auto; padding:2.5rem 1.5rem 4rem;}
+
+  /* ---------- SITE NAV ---------- */
+  .site-nav{
+    position:sticky; top:0; z-index:200;
+    background:rgba(32,48,42,0.9);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .site-nav-inner{
+    max-width:1320px; margin:0 auto; padding:0.8rem 1.5rem;
+    display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;
+  }
+  .site-nav-brand{
+    font-family:var(--font-display); font-weight:600; font-size:0.98rem; color:var(--text);
+    display:flex; align-items:center; gap:0.5rem; white-space:nowrap;
+  }
+  .site-nav-links{display:flex; gap:0.25rem; flex-wrap:wrap;}
+  .site-nav-link{
+    font-size:0.8rem; font-weight:500; color:var(--text-dim); padding:0.42rem 0.7rem; border-radius:8px;
+    transition:color .15s, background .15s; white-space:nowrap;
+  }
+  .site-nav-link:hover{color:var(--text); background:var(--surface-2);}
+  .site-nav-link.active{color:var(--gold); background:rgba(242,193,78,0.12); font-weight:600;}
+
+  /* ---------- HERO ---------- */
+  .hero{text-align:center; max-width:780px; margin:0 auto 2rem;}
+  .eyebrow{
+    font-family:var(--font-mono); letter-spacing:0.14em; font-size:12px;
+    color:var(--copper-light); text-transform:uppercase; margin:0 0 0.9rem;
+  }
+  .hero h1{
+    font-family:var(--font-display); font-weight:600; font-size:clamp(1.9rem, 4vw, 2.9rem);
+    line-height:1.12; margin:0 0 0.9rem; letter-spacing:-0.01em;
+  }
+  .hero-sub{color:var(--text-dim); font-size:1rem; margin:0 auto;}
+
+  /* ---------- CARD ---------- */
+  .card{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:1.1rem 1.15rem; box-shadow:var(--shadow);
+  }
+  .card h3{margin:0 0 0.6rem; font-family:var(--font-display); font-size:0.98rem; font-weight:600;}
+  .card + .card{margin-top:1rem;}
+  .placeholder{color:var(--text-dim); font-size:0.82rem; margin:0;}
+
+  /* ---------- TOOLBAR ---------- */
+  .toolbar{
+    display:flex; align-items:center; gap:1rem; flex-wrap:wrap;
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:0.85rem 1.25rem; margin-bottom:1rem;
+  }
+  .toolbar-group{display:flex; gap:0.5rem; flex-wrap:wrap;}
+  .tool-btn{
+    background:var(--surface-2); color:var(--text); border:1px solid var(--border-strong);
+    border-radius:8px; padding:0.5rem 0.9rem; font-size:0.85rem; cursor:pointer;
+    transition:background .15s, border-color .15s;
+  }
+  .tool-btn:hover:not(:disabled){background:#33473C;}
+  .tool-btn:disabled{opacity:0.35; cursor:not-allowed;}
+  .tool-btn-primary{border-color:var(--copper-light); color:var(--copper-light); font-weight:600;}
+  .toolbar-status{font-family:var(--font-mono); font-size:0.78rem; color:var(--text-dim); margin-left:auto;}
+
+  /* ---------- INTERRUPT PANEL ---------- */
+  .interrupt-panel{margin-bottom:1rem;}
+  .interrupt-chips{display:flex; gap:0.6rem; flex-wrap:wrap; margin-bottom:0.9rem;}
+  .interrupt-chip{
+    display:flex; flex-direction:column; gap:0.2rem; align-items:flex-start; text-align:left;
+    background:var(--surface-2); border:1px solid var(--border-strong); border-radius:10px;
+    padding:0.55rem 0.75rem; font-size:0.78rem; cursor:pointer; min-width:150px;
+    transition:border-color .15s, background .15s, transform .15s;
+  }
+  .interrupt-chip:hover{transform:translateY(-1px);}
+  .interrupt-chip.selected{border-color:var(--gold); background:rgba(242,193,78,0.12);}
+  .interrupt-chip-name{font-weight:600; display:flex; align-items:center; gap:0.4rem;}
+  .interrupt-chip-priority{font-family:var(--font-mono); font-size:0.65rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.04em;}
+  .priority-highest{color:var(--danger) !important;}
+  .priority-high{color:var(--copper-light) !important;}
+  .priority-medium{color:var(--gold) !important;}
+  .priority-low{color:var(--teal) !important;}
+  .interrupt-actions{display:flex; gap:0.5rem; flex-wrap:wrap;}
+
+  /* ---------- LAYOUT ---------- */
+  .builder-layout{display:grid; grid-template-columns:270px 1fr 340px; gap:1.1rem; align-items:start;}
+
+  /* ---------- RECIPE BOOK / CUSTOMER QUEUE ---------- */
+  .recipe-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:0.35rem;}
+  .recipe-list li{
+    font-size:0.8rem; padding:0.4rem 0.55rem; border-radius:8px; border:1px solid transparent;
+    color:var(--text-dim); display:flex; gap:0.5rem; transition:border-color .2s, background .2s, color .2s;
+  }
+  .recipe-list li .step-num{font-family:var(--font-mono); color:var(--text-dim); flex:0 0 auto;}
+  .recipe-list li.done{opacity:0.45; text-decoration:line-through;}
+  .recipe-list li.current{border-color:var(--gold); background:rgba(242,193,78,0.12); color:var(--text); font-weight:600;}
+  .customer-queue-icons{font-size:1.5rem; text-align:center; letter-spacing:0.25rem;}
+
+  /* ---------- MAIN STAGE ---------- */
+  .stage-wrap{position:relative;}
+  .stage-row{
+    display:flex; gap:0.55rem; flex-wrap:wrap; justify-content:center;
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:1.2rem 1rem; box-shadow:var(--shadow);
+  }
+  .stage-row + .stage-row{margin-top:0.6rem;}
+  .kb-node{
+    background:var(--bg-tile); border:1px solid var(--border-strong); border-radius:12px;
+    padding:0.7rem 0.75rem; text-align:center; min-width:98px;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .kb-node-icon{font-size:1.5rem;}
+  .kb-node-label{font-size:0.66rem; color:var(--text-dim); margin-top:0.3rem;}
+  .kb-node-sub{font-size:0.6rem; color:var(--text-dim); margin-top:0.15rem; font-family:var(--font-mono);}
+
+  @keyframes glowPulse{
+    0%,100%{ box-shadow:0 0 0 0 rgba(242,193,78,0.45); }
+    50%{ box-shadow:0 0 22px 4px rgba(242,193,78,0.55); }
+  }
+  .kb-node.glow-active{border-color:var(--gold) !important; animation:glowPulse 1.15s ease-in-out infinite;}
+
+  .flight-layer{position:absolute; inset:0; pointer-events:none; z-index:30; overflow:visible;}
+  .flying-ticket{
+    position:absolute; top:0; left:0; background:#F2EDE4; color:#20302A; border-radius:6px;
+    padding:0.3rem 0.55rem; font-family:var(--font-mono); font-size:0.68rem; font-weight:600;
+    white-space:nowrap; box-shadow:0 8px 18px rgba(0,0,0,0.4); border:1px dashed var(--copper);
+  }
+
+  .isr-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:0.35rem;}
+  .isr-list li{
+    font-size:0.8rem; padding:0.4rem 0.55rem; border-radius:8px; border:1px solid transparent;
+    color:var(--text-dim); display:flex; gap:0.5rem; transition:border-color .2s, background .2s, color .2s;
+  }
+  .isr-list li.done{opacity:0.45; text-decoration:line-through;}
+  .isr-list li.current{border-color:var(--danger); background:rgba(228,102,74,0.12); color:var(--text); font-weight:600;}
+
+  /* ---------- SIDEBAR ---------- */
+  .info-grid{display:grid; grid-template-columns:1fr; gap:0.5rem;}
+  .info-cell{
+    background:var(--surface-2); border:1px solid var(--border); border-radius:8px;
+    padding:0.45rem 0.6rem; display:flex; justify-content:space-between; gap:0.5rem; align-items:baseline;
+  }
+  .info-cell-label{font-size:0.68rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.04em;}
+  .info-cell-value{font-family:var(--font-mono); font-size:0.78rem; font-weight:600; text-align:right;}
+
+  .saved-state-body{font-size:0.8rem; color:var(--text-dim); display:flex; flex-direction:column; gap:0.35rem;}
+  .saved-state-body strong{color:var(--text);}
+
+  .log{max-height:170px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem;}
+  .log-row{font-size:0.78rem; color:var(--text-dim); padding:0.3rem 0.4rem; border-radius:6px;}
+  .log-row.log-current{background:var(--surface-2); color:var(--text);}
+
+  /* ---------- BOTTOM EXPLAINER ---------- */
+  .interrupt-section{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:1.75rem; margin-top:1.25rem; box-shadow:var(--shadow);
+  }
+  .interrupt-section .eyebrow{text-align:left; margin-bottom:0.6rem;}
+  .interrupt-section h2{
+    font-family:var(--font-display); font-weight:600; font-size:1.5rem; margin:0 0 1rem; letter-spacing:-0.01em;
+  }
+  .interrupt-grid{display:grid; grid-template-columns:1.2fr 1fr; gap:1.75rem; align-items:start;}
+  .interrupt-copy p{color:var(--text-dim); font-size:0.94rem; margin:0 0 0.9rem;}
+  .interrupt-copy p:last-child{margin-bottom:0;}
+  .interrupt-copy strong{color:var(--text); font-weight:600;}
+  .interrupt-points{display:flex; flex-direction:column; gap:0.75rem;}
+  .interrupt-point{background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:0.75rem 0.9rem;}
+  .interrupt-point-head{display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem;}
+  .interrupt-point-icon{font-size:1.05rem;}
+  .interrupt-point-title{font-weight:600; font-size:0.85rem;}
+  .interrupt-point-tag{font-family:var(--font-mono); font-size:0.64rem; color:var(--copper-light); text-transform:uppercase; letter-spacing:0.04em; margin-left:auto;}
+  .interrupt-point-desc{font-size:0.8rem; color:var(--text-dim); line-height:1.45;}
+
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width:1150px){
+    .builder-layout{grid-template-columns:1fr;}
+    .interrupt-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="site-nav-inner">
+    <a href="index.html" class="site-nav-brand">CompuKitchen</a>
+    <div class="site-nav-links">
+      <a href="index.html" class="site-nav-link">Home</a>
+      <a href="fetch-decode-execute-kitchen.html" class="site-nav-link">CPU Kitchen</a>
+      <a href="network-builder.html" class="site-nav-link">Network Builder</a>
+      <a href="packet-postal-simulator.html" class="site-nav-link">Packet Post</a>
+      <a href="buffer-kitchen-simulator.html" class="site-nav-link">Buffers</a>
+      <a href="cloud-kitchen-simulator.html" class="site-nav-link">Cloud Kitchen</a>
+      <a href="interrupt-kitchen-simulator.html" class="site-nav-link active">Interrupts</a>
+      <a href="compression-kitchen-simulator.html" class="site-nav-link">Compression</a>
+      <a href="assembly-kitchen-simulator.html" class="site-nav-link">Assembly</a>
+    </div>
+  </div>
+</nav>
+
+<div class="page">
+
+  <header class="hero">
+    <p class="eyebrow">Sometimes the kitchen catches fire mid-recipe</p>
+    <h1>Order Interrupted: How CPU Interrupts Work</h1>
+    <p class="hero-sub">The chef is cooking one instruction at a time. Trigger an emergency, watch the chef save exactly where they stopped, handle it, and pick the recipe back up without ever starting over.</p>
+  </header>
+
+  <section class="toolbar">
+    <div class="toolbar-group">
+      <button class="tool-btn tool-btn-primary" id="btn-start">▶ Start</button>
+      <button class="tool-btn" id="btn-next">Next Step ⟩</button>
+      <button class="tool-btn" id="btn-pause" disabled>⏸ Pause</button>
+      <button class="tool-btn" id="btn-reset">↺ Reset</button>
+    </div>
+    <div class="toolbar-status" id="toolbar-status">Press Start or Next Step to begin.</div>
+  </section>
+
+  <section class="card interrupt-panel">
+    <h3>Interrupt Events</h3>
+    <div class="interrupt-chips" id="interrupt-chips"></div>
+    <div class="interrupt-actions">
+      <button class="tool-btn" id="btn-trigger-random">🎲 Trigger Random Interrupt</button>
+      <button class="tool-btn" id="btn-trigger-selected">⚡ Trigger Selected Interrupt</button>
+    </div>
+  </section>
+
+  <div class="builder-layout">
+
+    <aside class="left-col">
+      <div class="card">
+        <h3>Recipe Book <span class="mono" style="font-size:0.65rem; color:var(--text-dim);">Program</span></h3>
+        <ul class="recipe-list" id="recipe-list"></ul>
+      </div>
+      <div class="card">
+        <h3>Customer Queue <span class="mono" style="font-size:0.65rem; color:var(--text-dim);">Incoming Tasks</span></h3>
+        <div class="customer-queue-icons" id="customer-queue-icons">🧍🧍🧍</div>
+      </div>
+    </aside>
+
+    <div class="center-col">
+      <div class="stage-wrap">
+        <div class="stage-row" id="stage-row-1">
+          <div class="kb-node" id="customer-queue"><div class="kb-node-icon">🧍</div><div class="kb-node-label">Customer Queue</div></div>
+          <div class="kb-node" id="warehouse"><div class="kb-node-icon">🏬</div><div class="kb-node-label">Warehouse</div><div class="kb-node-sub">RAM</div></div>
+          <div class="kb-node" id="recipe-book"><div class="kb-node-icon">📖</div><div class="kb-node-label">Recipe Book</div><div class="kb-node-sub">Program</div></div>
+          <div class="kb-node" id="chef"><div class="kb-node-icon">👨‍🍳</div><div class="kb-node-label">Chef</div><div class="kb-node-sub">CPU</div></div>
+          <div class="kb-node" id="stove"><div class="kb-node-icon">🔥</div><div class="kb-node-label">Stove</div><div class="kb-node-sub">ALU</div></div>
+          <div class="kb-node" id="kitchen-table"><div class="kb-node-icon">🍽️</div><div class="kb-node-label">Kitchen Table</div><div class="kb-node-sub">Accumulator</div></div>
+        </div>
+        <div class="stage-row" id="stage-row-2">
+          <div class="kb-node" id="clock"><div class="kb-node-icon">🕐</div><div class="kb-node-label">Clock</div></div>
+          <div class="kb-node" id="interrupt-controller"><div class="kb-node-icon">🚨</div><div class="kb-node-label">Interrupt Controller</div></div>
+          <div class="kb-node" id="interrupt-queue"><div class="kb-node-icon">🗂️</div><div class="kb-node-label">Interrupt Queue</div><div class="kb-node-sub" id="interrupt-queue-sub">empty</div></div>
+          <div class="kb-node" id="isr-book"><div class="kb-node-icon">🚑</div><div class="kb-node-label">Emergency Recipe Book</div><div class="kb-node-sub">ISR</div></div>
+        </div>
+        <div class="flight-layer" id="flight-layer"></div>
+      </div>
+
+      <div class="card" style="margin-top:0.6rem;">
+        <h3>Emergency Recipe Book <span class="mono" style="font-size:0.65rem; color:var(--text-dim);">ISR</span></h3>
+        <ul class="isr-list" id="isr-list"><li class="placeholder" style="border:none;">No interrupt is being serviced.</li></ul>
+      </div>
+    </div>
+
+    <aside class="right-col">
+      <div class="card">
+        <h3>Educational Sidebar</h3>
+        <div class="info-grid">
+          <div class="info-cell"><span class="info-cell-label">Current Instruction</span><span class="info-cell-value" id="info-instruction">—</span></div>
+          <div class="info-cell"><span class="info-cell-label">Current CPU State</span><span class="info-cell-value" id="info-cpu-state">Idle</span></div>
+          <div class="info-cell"><span class="info-cell-label">Interrupt Status</span><span class="info-cell-value" id="info-interrupt-status">None</span></div>
+          <div class="info-cell"><span class="info-cell-label">Interrupt Priority</span><span class="info-cell-value" id="info-priority">—</span></div>
+          <div class="info-cell"><span class="info-cell-label">ISR Running</span><span class="info-cell-value" id="info-isr-running">No</span></div>
+          <div class="info-cell"><span class="info-cell-label">Program Status</span><span class="info-cell-value" id="info-program-status">Not Started</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Saved Kitchen State</h3>
+        <div class="saved-state-body" id="saved-state-body">
+          <p class="placeholder">Nothing saved yet — this fills in the moment an interrupt is detected.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Learning Notes</h3>
+        <div class="log" id="log"></div>
+      </div>
+    </aside>
+
+  </div>
+
+  <section class="interrupt-section">
+    <p class="eyebrow">Why the emergency recipe actually works as a model</p>
+    <h2>CPU Interrupts, and How the Kitchen Handles Them</h2>
+    <div class="interrupt-grid">
+      <div class="interrupt-copy">
+        <p>An <strong>interrupt</strong> is a signal that tells the CPU to stop what it's doing and handle something more urgent right now — a key pressed, a network packet arriving, a disk finishing a read. Without interrupts, a CPU would have to constantly ask "has anything happened yet?" in a loop, wasting cycles. Instead, the CPU just keeps working, and hardware taps it on the shoulder only when something actually needs attention.</p>
+        <p>That's exactly the role of the Clock and Interrupt Controller in this kitchen. The chef never stops mid-chop to wonder if the stove is on fire — the Clock checks in only after each instruction finishes, and the Interrupt Controller is the thing that actually raises the alarm when it finds something waiting. Different interrupts carry different <strong>priorities</strong> for the same reason a fire alarm outranks a new delivery of vegetables: the CPU services the most urgent request first, exactly as this simulation's priority levels demonstrate.</p>
+        <p>The single most important idea here is the <strong>save and restore</strong> cycle. Before the chef touches the emergency recipe, they write down precisely which step they were on, what was on the kitchen table, and what they were about to do — that's the CPU pushing its registers onto the stack. The Emergency Recipe Book is the <strong>Interrupt Service Routine (ISR)</strong>: a small, separate program written specifically to handle one kind of event, nothing more.</p>
+        <p>Once the ISR finishes, the chef doesn't start the original recipe over — they retrieve the Saved Kitchen State and resume from the <em>exact</em> instruction they'd stopped at. That's what makes interrupts transparent to the running program: from the recipe's point of view, no time ever passed. It has no idea it was interrupted at all.</p>
+      </div>
+      <div class="interrupt-points">
+        <div class="interrupt-point">
+          <div class="interrupt-point-head"><span class="interrupt-point-icon">🔔</span><span class="interrupt-point-title">The Signal</span><span class="interrupt-point-tag">not polling</span></div>
+          <div class="interrupt-point-desc">An interrupt is hardware announcing an event, checked only between instructions — far more efficient than the CPU constantly asking if anything happened.</div>
+        </div>
+        <div class="interrupt-point">
+          <div class="interrupt-point-head"><span class="interrupt-point-icon">🚦</span><span class="interrupt-point-title">Priority</span><span class="interrupt-point-tag">who goes first</span></div>
+          <div class="interrupt-point-desc">A fire alarm always outranks a delivery notice. Real interrupt controllers use the same idea to decide which pending event gets serviced first.</div>
+        </div>
+        <div class="interrupt-point">
+          <div class="interrupt-point-head"><span class="interrupt-point-icon">💾</span><span class="interrupt-point-title">Context Save</span><span class="interrupt-point-tag">saving registers</span></div>
+          <div class="interrupt-point-desc">Saving the exact recipe step and table contents before handling the emergency is exactly how a CPU pushes its registers before jumping to an ISR.</div>
+        </div>
+        <div class="interrupt-point">
+          <div class="interrupt-point-head"><span class="interrupt-point-icon">↩️</span><span class="interrupt-point-title">Transparent Resume</span><span class="interrupt-point-tag">no restart</span></div>
+          <div class="interrupt-point-desc">The recipe never notices it was paused. Restoring the saved state lets execution continue as if the interrupt never happened.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  const RECIPE_STEPS = [
+    {text:'Chop onions', table:'Chopped onions', station:'kitchen-table'},
+    {text:'Heat oil', table:'Chopped onions + hot oil', station:'stove'},
+    {text:'Fry onions', table:'Fried onions', station:'stove'},
+    {text:'Add vegetables', table:'Fried onions + vegetables', station:'kitchen-table'},
+    {text:'Boil soup', table:'Simmering soup', station:'stove'},
+    {text:'Plate meal', table:'Plated meal', station:'kitchen-table'},
+    {text:'Serve customer', table:'Meal served', station:'customer-queue'},
+  ];
+
+  const INTERRUPTS = {
+    stoveFire:{name:'Stove Catches Fire', icon:'🔥', priority:'Highest', isr:['Turn off the stove','Activate the extinguisher','Confirm the kitchen is safe']},
+    fireAlarm:{name:'Fire Alarm Sounds', icon:'🧯', priority:'Highest', isr:['Turn off the stove','Activate the extinguisher','Confirm the kitchen is safe']},
+    power:{name:'Power Fluctuation', icon:'⚡', priority:'High', isr:['Check the backup generator','Stabilize the power supply','Resume operations']},
+    vip:{name:'VIP Customer Arrives', icon:'🔔', priority:'Medium', isr:['Prepare a priority meal','Serve it immediately']},
+    delivery:{name:'New Ingredient Delivery', icon:'📦', priority:'Low', isr:['Store the ingredients','Return to cooking']},
+  };
+  const INTERRUPT_ORDER = ['stoveFire','fireAlarm','power','vip','delivery'];
+  const PRIORITY_CLASS = {Highest:'priority-highest', High:'priority-high', Medium:'priority-medium', Low:'priority-low'};
+
+  let started = false;
+  let autoPlaying = false;
+  let autoTimer = null;
+  let programFinished = false;
+  let phase = 'idle';
+  let programStep = 0;
+  let tableContents = '—';
+  let pendingInterrupt = null;
+  let activeInterrupt = null;
+  let isrIndex = 0;
+  let savedState = null;
+  let selectedInterruptKey = 'none';
+  let logEntries = [];
+
+  /* ---------------- helpers ---------------- */
+  function log(text){
+    logEntries.push(text);
+    if(logEntries.length > 60) logEntries.shift();
+    renderLog();
+  }
+
+  function flyTicket(fromId, toId, icon){
+    const fromEl = document.getElementById(fromId);
+    const toEl = document.getElementById(toId);
+    const layer = document.getElementById('flight-layer');
+    const wrap = document.querySelector('.stage-wrap');
+    if(!fromEl || !toEl || !layer || !wrap) return;
+    const wrapRect = wrap.getBoundingClientRect();
+    const fromRect = fromEl.getBoundingClientRect();
+    const toRect = toEl.getBoundingClientRect();
+    const fx = fromRect.left + fromRect.width/2 - wrapRect.left;
+    const fy = fromRect.top + fromRect.height/2 - wrapRect.top;
+    const tx = toRect.left + toRect.width/2 - wrapRect.left;
+    const ty = toRect.top + toRect.height/2 - wrapRect.top;
+
+    const flyer = document.createElement('div');
+    flyer.className = 'flying-ticket';
+    flyer.textContent = icon;
+    flyer.style.transform = `translate(${fx}px, ${fy}px) translate(-50%,-50%)`;
+    layer.appendChild(flyer);
+    requestAnimationFrame(()=>{
+      flyer.style.transition = 'transform 500ms ease, opacity 400ms ease';
+      flyer.style.transform = `translate(${tx}px, ${ty}px) translate(-50%,-50%)`;
+    });
+    setTimeout(()=>flyer.remove(), 600);
+  }
+
+  /* ---------------- state machine ---------------- */
+  function advance(){
+    if(programFinished) return;
+
+    switch(phase){
+      case 'idle': {
+        phase = 'exec';
+        log(`Starting the recipe. Step 1: "${RECIPE_STEPS[0].text}."`);
+        break;
+      }
+      case 'exec': {
+        const step = RECIPE_STEPS[programStep];
+        tableContents = step.table;
+        flyTicket('recipe-book', 'chef', '📖');
+        flyTicket('chef', step.station, step.station==='stove'?'🔥':(step.station==='customer-queue'?'🍽️':'🥘'));
+        log(`Chef executes step ${programStep+1}: "${step.text}."`);
+        phase = 'clock-check';
+        break;
+      }
+      case 'clock-check': {
+        flyTicket('chef', 'clock', '🕐');
+        log('The Clock checks whether an interrupt has occurred. The CPU checks for interrupts after completing each instruction.');
+        if(pendingInterrupt){
+          activeInterrupt = pendingInterrupt;
+          pendingInterrupt = null;
+          phase = 'interrupt-detected';
+        } else if(programStep >= RECIPE_STEPS.length - 1){
+          phase = 'done';
+          programFinished = true;
+          log('Program Finished.');
+          stopAutoplay();
+        } else {
+          programStep++;
+          phase = 'exec';
+        }
+        break;
+      }
+      case 'interrupt-detected': {
+        flyTicket('clock', 'interrupt-controller', '🚨');
+        const it = INTERRUPTS[activeInterrupt];
+        log(`Interrupt Detected: ${it.name} (Priority: ${it.priority}).`);
+        phase = 'saving-state';
+        break;
+      }
+      case 'saving-state': {
+        savedState = {step:programStep, table:tableContents};
+        flyTicket('chef', 'warehouse', '💾');
+        log('Saved Kitchen State recorded. The CPU saves its current state (registers) before responding to the interrupt.');
+        phase = 'isr-open';
+        isrIndex = 0;
+        break;
+      }
+      case 'isr-open': {
+        flyTicket('interrupt-controller', 'isr-book', '🚑');
+        log(`Opening the Emergency Recipe Book for: ${INTERRUPTS[activeInterrupt].name}. The ISR contains instructions for handling this specific event.`);
+        phase = 'isr-step';
+        break;
+      }
+      case 'isr-step': {
+        const isr = INTERRUPTS[activeInterrupt].isr;
+        const stepText = isr[isrIndex];
+        flyTicket('isr-book', 'chef', '🚑');
+        log(`ISR step ${isrIndex+1}: "${stepText}."`);
+        isrIndex++;
+        if(isrIndex >= isr.length) phase = 'interrupt-complete';
+        break;
+      }
+      case 'interrupt-complete': {
+        log('Interrupt Complete. The Emergency Recipe Book closes.');
+        phase = 'restoring-state';
+        break;
+      }
+      case 'restoring-state': {
+        programStep = savedState.step;
+        tableContents = savedState.table;
+        flyTicket('warehouse', 'chef', '💾');
+        log("Previous CPU state restored. The CPU resumes the original program exactly where it left off.");
+        activeInterrupt = null;
+        savedState = null;
+        phase = 'resumed';
+        break;
+      }
+      case 'resumed': {
+        log(`Resuming the recipe from step ${programStep+1}: "${RECIPE_STEPS[programStep].text}."`);
+        phase = 'exec';
+        break;
+      }
+      case 'done':
+        return;
+    }
+    render();
+  }
+
+  /* ---------------- rendering ---------------- */
+  function activeIdsForPhase(){
+    switch(phase){
+      case 'idle': return [];
+      case 'exec': return ['chef','recipe-book', RECIPE_STEPS[programStep].station];
+      case 'clock-check': return ['chef','clock'];
+      case 'interrupt-detected': return ['clock','interrupt-controller'];
+      case 'saving-state': return ['chef','warehouse'];
+      case 'isr-open': return ['interrupt-controller','isr-book'];
+      case 'isr-step': return ['chef','isr-book'];
+      case 'interrupt-complete': return ['isr-book'];
+      case 'restoring-state': return ['warehouse','chef'];
+      case 'resumed': return ['chef','recipe-book'];
+      case 'done': return ['customer-queue'];
+      default: return [];
+    }
+  }
+
+  function cpuStateText(){
+    switch(phase){
+      case 'idle': return 'Idle';
+      case 'exec': return 'Executing Instruction';
+      case 'clock-check': return 'Checking for Interrupts';
+      case 'interrupt-detected': return 'Interrupt Detected';
+      case 'saving-state': return 'Saving State';
+      case 'isr-open': case 'isr-step': return 'Servicing Interrupt';
+      case 'interrupt-complete': return 'Interrupt Complete';
+      case 'restoring-state': return 'Restoring State';
+      case 'resumed': return 'Resuming Program';
+      case 'done': return 'Finished';
+      default: return '—';
+    }
+  }
+
+  function render(){
+    // node glow
+    document.querySelectorAll('.kb-node').forEach(el=>el.classList.remove('glow-active'));
+    activeIdsForPhase().forEach(id=>{
+      const el = document.getElementById(id);
+      if(el) el.classList.add('glow-active');
+    });
+
+    // recipe list
+    document.querySelectorAll('#recipe-list li').forEach((li,i)=>{
+      li.classList.toggle('current', i===programStep && phase!=='done' && phase!=='idle');
+      li.classList.toggle('done', i<programStep || phase==='done');
+    });
+
+    // isr list
+    const isrWrap = document.getElementById('isr-list');
+    if(activeInterrupt && (phase==='isr-open' || phase==='isr-step' || phase==='interrupt-complete')){
+      const isr = INTERRUPTS[activeInterrupt].isr;
+      isrWrap.innerHTML = isr.map((s,i)=>{
+        const cls = (phase==='interrupt-complete') ? 'done' : (i===isrIndex ? 'current' : (i<isrIndex ? 'done' : ''));
+        return `<li class="${cls}"><span class="mono">${i+1}.</span><span>${s}</span></li>`;
+      }).join('');
+    } else {
+      isrWrap.innerHTML = '<li class="placeholder" style="border:none;">No interrupt is being serviced.</li>';
+    }
+
+    // interrupt queue sub label
+    document.getElementById('interrupt-queue-sub').textContent = pendingInterrupt ? INTERRUPTS[pendingInterrupt].name : 'empty';
+
+    // sidebar
+    const currentInstruction = (activeInterrupt && (phase==='isr-open' || phase==='isr-step'))
+      ? `[ISR] ${INTERRUPTS[activeInterrupt].isr[Math.min(isrIndex, INTERRUPTS[activeInterrupt].isr.length-1)]}`
+      : RECIPE_STEPS[programStep].text;
+    document.getElementById('info-instruction').textContent = currentInstruction;
+    document.getElementById('info-cpu-state').textContent = cpuStateText();
+
+    const interruptStatus = activeInterrupt
+      ? (phase==='interrupt-complete' ? 'Complete' : `Servicing: ${INTERRUPTS[activeInterrupt].name}`)
+      : (pendingInterrupt ? `Armed: ${INTERRUPTS[pendingInterrupt].name}` : 'None');
+    document.getElementById('info-interrupt-status').textContent = interruptStatus;
+
+    const priorityKey = activeInterrupt || pendingInterrupt;
+    const priorityText = priorityKey ? INTERRUPTS[priorityKey].priority : '—';
+    const priorityEl = document.getElementById('info-priority');
+    priorityEl.textContent = priorityText;
+    priorityEl.className = 'info-cell-value ' + (PRIORITY_CLASS[priorityText] || '');
+
+    document.getElementById('info-isr-running').textContent = (activeInterrupt && (phase==='isr-open'||phase==='isr-step')) ? `Yes — ${INTERRUPTS[activeInterrupt].name}` : 'No';
+    document.getElementById('info-program-status').textContent = !started ? 'Not Started' : programFinished ? 'Finished' : autoPlaying ? 'Running' : 'Paused';
+
+    // saved state panel
+    const savedWrap = document.getElementById('saved-state-body');
+    if(savedState){
+      savedWrap.innerHTML = `
+        <p><strong>Recipe Step:</strong> ${savedState.step+1} – "${RECIPE_STEPS[savedState.step].text}"</p>
+        <p><strong>Kitchen Table Contents:</strong> ${savedState.table}</p>
+      `;
+    } else if(phase==='resumed' || phase==='exec'){
+      savedWrap.innerHTML = '<p class="placeholder">No state currently saved — the recipe is running normally.</p>';
+    }
+
+    updateToolbarState();
+  }
+
+  function renderLog(){
+    const wrap = document.getElementById('log');
+    wrap.innerHTML = logEntries.map((text,i)=>{
+      const isLast = i === logEntries.length - 1;
+      return `<div class="log-row${isLast?' log-current':''}">${text}</div>`;
+    }).join('');
+    wrap.scrollTop = wrap.scrollHeight;
+  }
+
+  function renderRecipeList(){
+    const wrap = document.getElementById('recipe-list');
+    wrap.innerHTML = RECIPE_STEPS.map((s,i)=>`<li><span class="step-num mono">${i+1}.</span><span>${s.text}</span></li>`).join('');
+  }
+
+  function renderInterruptChips(){
+    const wrap = document.getElementById('interrupt-chips');
+    wrap.innerHTML = '';
+    const noneChip = document.createElement('div');
+    noneChip.className = 'interrupt-chip' + (selectedInterruptKey==='none' ? ' selected' : '');
+    noneChip.dataset.key = 'none';
+    noneChip.innerHTML = `<span class="interrupt-chip-name">❌ No Interrupt</span><span class="interrupt-chip-priority">—</span>`;
+    noneChip.addEventListener('click', ()=>selectInterrupt('none'));
+    wrap.appendChild(noneChip);
+
+    INTERRUPT_ORDER.forEach(key=>{
+      const it = INTERRUPTS[key];
+      const chip = document.createElement('div');
+      chip.className = 'interrupt-chip' + (selectedInterruptKey===key ? ' selected' : '');
+      chip.dataset.key = key;
+      chip.innerHTML = `<span class="interrupt-chip-name">${it.icon} ${it.name}</span><span class="interrupt-chip-priority ${PRIORITY_CLASS[it.priority]}">${it.priority} Priority</span>`;
+      chip.addEventListener('click', ()=>selectInterrupt(key));
+      wrap.appendChild(chip);
+    });
+  }
+
+  function selectInterrupt(key){
+    selectedInterruptKey = key;
+    document.querySelectorAll('.interrupt-chip').forEach(chip=>{
+      chip.classList.toggle('selected', chip.dataset.key === key);
+    });
+  }
+
+  function updateToolbarState(){
+    document.getElementById('btn-start').disabled = autoPlaying || programFinished;
+    document.getElementById('btn-pause').disabled = !autoPlaying;
+    document.getElementById('btn-next').disabled = programFinished;
+    document.getElementById('toolbar-status').textContent =
+      programFinished ? 'Program Finished.' :
+      !started ? 'Press Start or Next Step to begin.' :
+      autoPlaying ? 'Auto-playing…' : 'Paused — use Next Step to continue manually.';
+  }
+
+  /* ---------------- autoplay controls ---------------- */
+  function startAutoplay(){
+    started = true;
+    if(!autoPlaying && !programFinished){
+      autoPlaying = true;
+      autoTimer = setInterval(advance, 1600);
+      advance();
+    }
+  }
+  function stopAutoplay(){
+    autoPlaying = false;
+    clearInterval(autoTimer);
+    autoTimer = null;
+    render();
+  }
+
+  document.getElementById('btn-start').addEventListener('click', startAutoplay);
+  document.getElementById('btn-pause').addEventListener('click', stopAutoplay);
+  document.getElementById('btn-next').addEventListener('click', ()=>{
+    started = true;
+    advance();
+  });
+  document.getElementById('btn-reset').addEventListener('click', ()=>{
+    clearInterval(autoTimer);
+    autoTimer = null;
+    started = false; autoPlaying = false; programFinished = false;
+    phase = 'idle'; programStep = 0; tableContents = '—';
+    pendingInterrupt = null; activeInterrupt = null; isrIndex = 0; savedState = null;
+    selectedInterruptKey = 'none'; logEntries = [];
+    renderInterruptChips();
+    render();
+    renderLog();
+    log('Simulation reset.');
+  });
+
+  document.getElementById('btn-trigger-random').addEventListener('click', ()=>{
+    if(programFinished) return;
+    const key = INTERRUPT_ORDER[Math.floor(Math.random()*INTERRUPT_ORDER.length)];
+    pendingInterrupt = key;
+    selectInterrupt(key);
+    log(`${INTERRUPTS[key].name} armed — it will be detected at the next Clock check.`);
+    render();
+  });
+  document.getElementById('btn-trigger-selected').addEventListener('click', ()=>{
+    if(programFinished) return;
+    if(selectedInterruptKey === 'none'){
+      pendingInterrupt = null;
+      log('No Interrupt selected — the recipe will continue normally.');
+    } else {
+      pendingInterrupt = selectedInterruptKey;
+      log(`${INTERRUPTS[selectedInterruptKey].name} armed — it will be detected at the next Clock check.`);
+    }
+    render();
+  });
+
+  /* ---------------- init ---------------- */
+  renderRecipeList();
+  renderInterruptChips();
+  render();
+  log('Ready. Press Start or Next Step to begin cooking.');
+})();
+</script>
+</body>
+</html>

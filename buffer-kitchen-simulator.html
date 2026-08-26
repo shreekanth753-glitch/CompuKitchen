@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Waiting Counter: How Buffers Work</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#141F1A;
+    --bg-tile:#182620;
+    --surface:#20302A;
+    --surface-2:#293D34;
+    --border:rgba(242,237,228,0.14);
+    --border-strong:rgba(242,237,228,0.26);
+    --text:#F2EDE4;
+    --text-dim:#AEBDB3;
+    --copper:#C9793E;
+    --copper-light:#E8935B;
+    --teal:#4FD1C5;
+    --gold:#F2C14E;
+    --danger:#E4664A;
+    --radius:16px;
+    --radius-sm:10px;
+    --shadow:0 14px 34px rgba(0,0,0,0.4);
+    --font-display:'Fraunces', serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 42px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 42px),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  button, input{font-family:inherit;}
+  :focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
+  .mono{font-family:var(--font-mono);}
+
+  .page{max-width:1320px; margin:0 auto; padding:2.5rem 1.5rem 4rem;}
+
+  /* ---------- SITE NAV ---------- */
+  .site-nav{
+    position:sticky; top:0; z-index:200;
+    background:rgba(32,48,42,0.9);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .site-nav-inner{
+    max-width:1320px; margin:0 auto; padding:0.8rem 1.5rem;
+    display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;
+  }
+  .site-nav-brand{
+    font-family:var(--font-display); font-weight:600; font-size:0.98rem; color:var(--text);
+    display:flex; align-items:center; gap:0.5rem; white-space:nowrap;
+  }
+  .site-nav-links{display:flex; gap:0.25rem; flex-wrap:wrap;}
+  .site-nav-link{
+    font-size:0.8rem; font-weight:500; color:var(--text-dim); padding:0.42rem 0.7rem; border-radius:8px;
+    transition:color .15s, background .15s; white-space:nowrap;
+  }
+  .site-nav-link:hover{color:var(--text); background:var(--surface-2);}
+  .site-nav-link.active{color:var(--gold); background:rgba(242,193,78,0.12); font-weight:600;}
+
+  /* ---------- HERO ---------- */
+  .hero{text-align:center; max-width:760px; margin:0 auto 2rem;}
+  .eyebrow{
+    font-family:var(--font-mono); letter-spacing:0.14em; font-size:12px;
+    color:var(--copper-light); text-transform:uppercase; margin:0 0 0.9rem;
+  }
+  .hero h1{
+    font-family:var(--font-display); font-weight:600; font-size:clamp(1.9rem, 4vw, 2.9rem);
+    line-height:1.12; margin:0 0 0.9rem; letter-spacing:-0.01em;
+  }
+  .hero-sub{color:var(--text-dim); font-size:1rem; margin:0 auto;}
+
+  /* ---------- CARD ---------- */
+  .card{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:1.1rem 1.15rem; box-shadow:var(--shadow);
+  }
+  .card h3{margin:0 0 0.6rem; font-family:var(--font-display); font-size:0.98rem; font-weight:600;}
+  .card + .card{margin-top:1rem;}
+
+  /* ---------- TOOLBAR ---------- */
+  .toolbar{
+    display:flex; align-items:center; gap:1.5rem; flex-wrap:wrap;
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:0.85rem 1.25rem; margin-bottom:1rem;
+  }
+  .toolbar-group{display:flex; gap:0.5rem; flex-wrap:wrap;}
+  .tool-btn{
+    background:var(--surface-2); color:var(--text); border:1px solid var(--border-strong);
+    border-radius:8px; padding:0.5rem 0.9rem; font-size:0.85rem; cursor:pointer;
+    transition:background .15s, border-color .15s;
+  }
+  .tool-btn:hover:not(:disabled){background:#33473C;}
+  .tool-btn:disabled{opacity:0.35; cursor:not-allowed;}
+  .tool-btn-primary{border-color:var(--copper-light); color:var(--copper-light); font-weight:600;}
+
+  .slider-group{display:flex; gap:1.75rem; flex-wrap:wrap; margin-left:auto;}
+  .slider-field{display:flex; flex-direction:column; gap:0.3rem; font-size:0.74rem; color:var(--text-dim);}
+  .slider-field input[type=range]{accent-color:var(--copper-light); width:160px;}
+
+  .scenario-banner{
+    background:var(--surface-2); border:1px solid var(--border-strong); border-radius:var(--radius-sm);
+    padding:0.75rem 1rem; font-size:0.86rem; text-align:center; margin-bottom:1.1rem;
+    transition:border-color .3s, color .3s;
+  }
+  .scenario-banner.warn{border-color:var(--danger); color:var(--danger);}
+  .scenario-banner.good{border-color:var(--teal); color:var(--teal);}
+
+  /* ---------- SIM LAYOUT ---------- */
+  .sim-layout{display:grid; grid-template-columns:1fr 340px; gap:1.1rem; align-items:start;}
+  .sim-row-wrap{position:relative;}
+  .sim-row{
+    display:flex; align-items:stretch; gap:0.6rem; flex-wrap:wrap;
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:1.4rem 1.1rem; box-shadow:var(--shadow);
+  }
+  .sim-col{
+    flex:1 1 0; min-width:150px; display:flex; flex-direction:column; gap:0.6rem;
+    background:var(--bg-tile); border:1px dashed var(--border-strong); border-radius:var(--radius-sm);
+    padding:1rem 0.8rem;
+  }
+  .sim-col h3{
+    margin:0; font-family:var(--font-display); font-size:0.9rem; font-weight:600;
+    display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;
+  }
+  .sim-col-tag{
+    font-family:var(--font-mono); font-size:0.58rem; color:var(--copper-light); text-transform:uppercase;
+    letter-spacing:0.05em; background:var(--surface-2); padding:0.15rem 0.4rem; border-radius:999px;
+  }
+  .sim-arrow{display:flex; align-items:center; justify-content:center; font-size:1.3rem; color:var(--text-dim); opacity:0.55; flex:0 0 auto;}
+
+  .customer-icons{font-size:1.5rem; letter-spacing:0.3rem; text-align:center; transition:transform .2s;}
+  .customer-icons.pulse{transform:scale(1.18);}
+  .customer-sub{font-size:0.68rem; color:var(--text-dim); text-align:center;}
+
+  .buffer-slots{display:flex; flex-direction:column; gap:0.4rem;}
+  .buffer-slot{
+    background:var(--surface-2); border:1px solid var(--border); border-radius:8px;
+    padding:0.4rem 0.5rem; font-size:0.7rem; min-height:32px; display:flex; align-items:center; gap:0.4rem;
+    color:var(--text-dim); transition:border-color .2s, background .2s;
+  }
+  .buffer-slot.filled{color:var(--text); border-color:var(--border-strong); background:var(--surface);}
+  .buffer-slots.full .buffer-slot{border-color:var(--danger);}
+  .buffer-fill-note{font-size:0.66rem; color:var(--text-dim); text-align:center;}
+
+  .chef-icon{font-size:1.9rem; text-align:center;}
+  .chef-task{font-size:0.76rem; text-align:center; color:var(--text-dim); min-height:2.4em;}
+  .progress-track{background:var(--surface-2); border:1px solid var(--border); border-radius:999px; height:10px; overflow:hidden;}
+  .progress-fill{height:100%; width:0%; background:linear-gradient(90deg,var(--copper),var(--copper-light));}
+
+  .serving-items{display:flex; flex-direction:column; gap:0.4rem; min-height:60px;}
+  .serving-item{
+    background:rgba(79,209,197,0.14); border:1px solid var(--teal); border-radius:8px;
+    padding:0.35rem 0.5rem; font-size:0.7rem; color:var(--teal); display:flex; align-items:center; gap:0.4rem;
+    opacity:1; transition:opacity .4s;
+  }
+  .serving-item.fading{opacity:0;}
+  .serving-empty{font-size:0.7rem; color:var(--text-dim); text-align:center;}
+
+  .flight-layer{position:absolute; inset:0; pointer-events:none; z-index:20; overflow:visible;}
+  .flying-ticket{
+    position:absolute; top:0; left:0; background:#F2EDE4; color:#20302A; border-radius:6px;
+    padding:0.3rem 0.55rem; font-family:var(--font-mono); font-size:0.68rem; font-weight:600;
+    white-space:nowrap; box-shadow:0 8px 18px rgba(0,0,0,0.4); border:1px dashed var(--copper);
+    display:flex; align-items:center; gap:0.3rem; opacity:1;
+  }
+  .flying-ticket.rejected{border-color:var(--danger);}
+  .flying-ticket.rejected-flash{background:var(--danger); color:#fff; border-color:var(--danger);}
+
+  /* ---------- SIDEBAR ---------- */
+  .status-list{display:flex; flex-direction:column; gap:0.4rem;}
+  .status-item{
+    background:var(--surface-2); border:1px solid var(--border); border-radius:8px;
+    padding:0.5rem 0.6rem; font-size:0.76rem; opacity:0.45; transition:opacity .2s, border-color .2s;
+  }
+  .status-item.active{opacity:1; border-color:var(--gold);}
+  .status-label{font-weight:600; display:block; margin-bottom:0.15rem;}
+  .status-desc{color:var(--text-dim); font-size:0.71rem;}
+
+  .info-block{display:flex; flex-direction:column; gap:0.75rem;}
+  .info-item{font-size:0.78rem;}
+  .info-item strong{display:block; font-family:var(--font-display); font-size:0.85rem; margin-bottom:0.2rem;}
+  .info-item span{color:var(--text-dim);}
+
+  .stats-grid{display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;}
+  .stat-cell{
+    background:var(--surface-2); border:1px solid var(--border); border-radius:8px;
+    padding:0.5rem 0.6rem; display:flex; align-items:center; gap:0.45rem;
+  }
+  .stat-icon{font-size:1rem;}
+  .stat-value{font-size:0.95rem; font-weight:600; min-width:1.2em;}
+  .stat-label{font-size:0.64rem; color:var(--text-dim); line-height:1.2;}
+
+  /* ---------- BOTTOM EXPLAINER ---------- */
+  .buffer-section{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:1.75rem; margin-top:1.25rem; box-shadow:var(--shadow);
+  }
+  .buffer-section .eyebrow{text-align:left; margin-bottom:0.6rem;}
+  .buffer-section h2{
+    font-family:var(--font-display); font-weight:600; font-size:1.5rem; margin:0 0 1rem; letter-spacing:-0.01em;
+  }
+  .buffer-grid{display:grid; grid-template-columns:1.2fr 1fr; gap:1.75rem; align-items:start;}
+  .buffer-copy p{color:var(--text-dim); font-size:0.94rem; margin:0 0 0.9rem;}
+  .buffer-copy p:last-child{margin-bottom:0;}
+  .buffer-copy strong{color:var(--text); font-weight:600;}
+  .buffer-points{display:flex; flex-direction:column; gap:0.75rem;}
+  .buffer-point{background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:0.75rem 0.9rem;}
+  .buffer-point-head{display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem;}
+  .buffer-point-icon{font-size:1.05rem;}
+  .buffer-point-title{font-weight:600; font-size:0.85rem;}
+  .buffer-point-tag{font-family:var(--font-mono); font-size:0.64rem; color:var(--copper-light); text-transform:uppercase; letter-spacing:0.04em; margin-left:auto;}
+  .buffer-point-desc{font-size:0.8rem; color:var(--text-dim); line-height:1.45;}
+
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width:1100px){
+    .sim-layout{grid-template-columns:1fr;}
+    .sim-row{flex-direction:column;}
+    .sim-arrow{transform:rotate(90deg);}
+    .buffer-grid{grid-template-columns:1fr;}
+    .slider-group{margin-left:0;}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    .customer-icons.pulse{transform:none;}
+    .flying-ticket{transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="site-nav-inner">
+    <a href="index.html" class="site-nav-brand">CompuKitchen</a>
+    <div class="site-nav-links">
+      <a href="index.html" class="site-nav-link">Home</a>
+      <a href="fetch-decode-execute-kitchen.html" class="site-nav-link">CPU Kitchen</a>
+      <a href="network-builder.html" class="site-nav-link">Network Builder</a>
+      <a href="packet-postal-simulator.html" class="site-nav-link">Packet Post</a>
+      <a href="buffer-kitchen-simulator.html" class="site-nav-link active">Buffers</a>
+      <a href="cloud-kitchen-simulator.html" class="site-nav-link">Cloud Kitchen</a>
+      <a href="interrupt-kitchen-simulator.html" class="site-nav-link">Interrupts</a>
+      <a href="compression-kitchen-simulator.html" class="site-nav-link">Compression</a>
+      <a href="assembly-kitchen-simulator.html" class="site-nav-link">Assembly</a>
+    </div>
+  </div>
+</nav>
+
+<div class="page">
+
+  <header class="hero">
+    <p class="eyebrow">Why fast producers still need somewhere to wait</p>
+    <h1>The Waiting Counter: How Buffers Work</h1>
+    <p class="hero-sub">Customers place orders faster than the chef can cook. Watch the waiting counter absorb the difference — until it can't, and orders start getting turned away.</p>
+  </header>
+
+  <section class="toolbar">
+    <div class="toolbar-group">
+      <button class="tool-btn tool-btn-primary" id="btn-start">▶ Start</button>
+      <button class="tool-btn" id="btn-pause" disabled>⏸ Pause</button>
+      <button class="tool-btn" id="btn-reset">↺ Reset</button>
+    </div>
+    <div class="slider-group">
+      <label class="slider-field">Customer Arrival Speed (slow → fast)
+        <input type="range" id="arrival-speed" min="1" max="10" value="4">
+      </label>
+      <label class="slider-field">Chef Cooking Speed (slow → fast)
+        <input type="range" id="cook-speed" min="1" max="10" value="5">
+      </label>
+    </div>
+  </section>
+
+  <div class="scenario-banner" id="scenario-banner">Press Start to begin the simulation.</div>
+
+  <div class="sim-layout">
+
+    <div class="sim-main">
+      <div class="sim-row-wrap">
+        <div class="sim-row" id="sim-row">
+          <div class="sim-col" id="customers-col">
+            <h3>Customers <span class="sim-col-tag">Input</span></h3>
+            <div class="customer-icons" id="customer-icons">🧍🧍🧍</div>
+            <div class="customer-sub">Placing orders continuously</div>
+          </div>
+
+          <div class="sim-arrow">→</div>
+
+          <div class="sim-col" id="buffer-col">
+            <h3>Waiting Counter <span class="sim-col-tag">Buffer</span></h3>
+            <div class="buffer-slots" id="buffer-slots"></div>
+            <div class="buffer-fill-note" id="buffer-fill-note">0 / 5 slots used</div>
+          </div>
+
+          <div class="sim-arrow">→</div>
+
+          <div class="sim-col" id="chef-col">
+            <h3>Chef <span class="sim-col-tag">Processor</span></h3>
+            <div class="chef-icon">👨‍🍳</div>
+            <div class="chef-task" id="chef-task">Idle — waiting for orders.</div>
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          </div>
+
+          <div class="sim-arrow">→</div>
+
+          <div class="sim-col" id="serving-col">
+            <h3>Serving Window <span class="sim-col-tag">Output</span></h3>
+            <div class="serving-items" id="serving-items">
+              <div class="serving-empty">Finished meals appear here.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flight-layer" id="flight-layer"></div>
+      </div>
+    </div>
+
+    <aside class="sim-sidebar">
+      <div class="card">
+        <h3>Learning Points</h3>
+        <div class="status-list" id="status-list"></div>
+      </div>
+
+      <div class="card">
+        <h3>Information Panel</h3>
+        <div class="info-block">
+          <div class="info-item"><strong>Customers</strong><span><strong style="color:var(--text);">Represents:</strong> Input Device or Incoming Data.</span></div>
+          <div class="info-item"><strong>Waiting Counter</strong><span><strong style="color:var(--text);">Represents:</strong> Buffer. <strong style="color:var(--text);">Purpose:</strong> Temporarily stores incoming data until the processor is ready.</span></div>
+          <div class="info-item"><strong>Chef</strong><span><strong style="color:var(--text);">Represents:</strong> CPU or Processor. <strong style="color:var(--text);">Purpose:</strong> Processes one task at a time.</span></div>
+          <div class="info-item"><strong>Serving Window</strong><span><strong style="color:var(--text);">Represents:</strong> Output Device. <strong style="color:var(--text);">Purpose:</strong> Displays completed results.</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Session Stats</h3>
+        <div class="stats-grid" id="stats-grid"></div>
+      </div>
+    </aside>
+
+  </div>
+
+  <section class="buffer-section">
+    <p class="eyebrow">Why the waiting counter actually works as a model</p>
+    <h2>Buffers, and How the Kitchen Analogy Serves Them Up</h2>
+    <div class="buffer-grid">
+      <div class="buffer-copy">
+        <p>A <strong>buffer</strong> is a small block of temporary storage sitting between two things that don't run at the same speed. Almost nothing in a computer produces and consumes data at a perfectly matched rate — a network card, a keyboard, a disk, a video decoder — so systems tuck a buffer in between the producer and the consumer to absorb the mismatch instead of losing data or forcing the fast side to simply stop.</p>
+        <p>That's the entire job of the Waiting Counter in this simulation. Customers (the producer) generate orders whenever they like, on their own schedule. The Chef (the consumer) can only handle one order at a time, at their own pace. The counter doesn't speed the chef up or slow the customers down — it just holds the difference between the two rates in a small, fixed amount of space, in the exact order the orders arrived.
+</p>
+        <p>That last detail matters: the counter is strictly <strong>first-in, first-out</strong>. The chef always cooks whatever's been waiting longest, never picking a more convenient order out of the middle. Real buffers work the same way — this is the same FIFO discipline behind a print queue, a keyboard input buffer, or a network packet queue.</p>
+        <p>But a buffer is never infinite. Give this one five slots, and once all five are full, the system does exactly what real systems do: it refuses new input until a slot frees up. That refusal has a name — <strong>backpressure</strong> — and it's the same mechanism that makes a video stall to "buffer," a full print queue reject new jobs, or a network sender pause transmission until the receiver catches up. Slide the Customer Arrival Speed control past what the Chef can absorb and you'll watch it happen live.</p>
+      </div>
+      <div class="buffer-points">
+        <div class="buffer-point">
+          <div class="buffer-point-head"><span class="buffer-point-icon">⏳</span><span class="buffer-point-title">Rate Mismatch</span><span class="buffer-point-tag">producer vs. consumer</span></div>
+          <div class="buffer-point-desc">Buffers exist because the thing generating data and the thing processing it almost never move at exactly the same speed.</div>
+        </div>
+        <div class="buffer-point">
+          <div class="buffer-point-head"><span class="buffer-point-icon">📥</span><span class="buffer-point-title">FIFO Order</span><span class="buffer-point-tag">first in, first out</span></div>
+          <div class="buffer-point-desc">The waiting counter always serves the oldest order first — the same discipline used by real queues, buffers, and print spoolers.</div>
+        </div>
+        <div class="buffer-point">
+          <div class="buffer-point-head"><span class="buffer-point-icon">🧱</span><span class="buffer-point-title">Fixed Capacity</span><span class="buffer-point-tag">5 slots, not infinite</span></div>
+          <div class="buffer-point-desc">Every real buffer is a fixed block of memory. Once it's full, something has to give — which is exactly what "Buffer Full" demonstrates.</div>
+        </div>
+        <div class="buffer-point">
+          <div class="buffer-point-head"><span class="buffer-point-icon">🚦</span><span class="buffer-point-title">Backpressure</span><span class="buffer-point-tag">refusing new input</span></div>
+          <div class="buffer-point-desc">A full buffer doesn't crash the system — it pushes back, refusing new data until the processor frees up space, protecting everything downstream.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  const CAPACITY = 5;
+  const TICK_MS = 100;
+
+  const ORDER_TYPES = [
+    {name:'Burger', icon:'🍔'},
+    {name:'Pizza',  icon:'🍕'},
+    {name:'Soup',   icon:'🍜'},
+    {name:'Pasta',  icon:'🍝'},
+    {name:'Salad',  icon:'🥗'},
+  ];
+
+  const STATUS_DEFS = [
+    {id:'buf-empty',  label:'Buffer Empty',       desc:'No data is waiting — the processor is consuming input as fast as it arrives.', test:()=>buffer.length===0},
+    {id:'buf-half',   label:'Buffer Half Full',    desc:'Some data is queued. The processor is starting to fall behind the input rate.', test:()=>buffer.length>=1 && buffer.length<=2},
+    {id:'buf-almost', label:'Buffer Almost Full',  desc:'The queue is nearly saturated — without a change in rate, new data will soon be dropped.', test:()=>buffer.length>=3 && buffer.length<=4},
+    {id:'buf-full',   label:'Buffer Full',         desc:'No space remains. New input cannot be accepted until the processor frees a slot — this is backpressure.', test:()=>buffer.length===CAPACITY},
+    {id:'proc-idle',  label:'Processor Idle',      desc:'The CPU has no queued work and sits waiting for the next task.', test:()=>!currentCooking},
+    {id:'proc-busy',  label:'Processor Busy',      desc:'The CPU is actively working through one task at a time.', test:()=>!!currentCooking},
+  ];
+
+  let running = false;
+  let intervalHandle = null;
+  let arrivalCountdown = 0;
+  let cookRemaining = 0;
+  let cookDuration = 0;
+  let currentCooking = null;
+  let buffer = [];
+  let servingItems = []; // {order, remaining}
+  let orderCounter = 0;
+  let stats = {arrived:0, served:0, rejected:0};
+  let bannerOverrideText = null;
+  let bannerOverrideTicks = 0;
+  let lastMidBanner = 'The chef is keeping up with incoming orders.';
+  let prevBufferLength = 0;
+
+  const arrivalSlider = document.getElementById('arrival-speed');
+  const cookSlider = document.getElementById('cook-speed');
+
+  function mapRange(v, inMin, inMax, outMin, outMax){
+    const t = (v - inMin) / (inMax - inMin);
+    return outMin + t * (outMax - outMin);
+  }
+  function arrivalIntervalMs(){ return mapRange(Number(arrivalSlider.value), 1, 10, 4200, 900); }
+  function cookDurationMs(){ return mapRange(Number(cookSlider.value), 1, 10, 6000, 1500); }
+  function randomOrderType(){ return ORDER_TYPES[Math.floor(Math.random()*ORDER_TYPES.length)]; }
+
+  /* ---------------- flying ticket animation ---------------- */
+  function flyTicket(fromEl, toEl, icon, label, opts){
+    opts = opts || {};
+    const layer = document.getElementById('flight-layer');
+    const wrap = document.querySelector('.sim-row-wrap');
+    if(!fromEl || !toEl || !wrap) return;
+    const wrapRect = wrap.getBoundingClientRect();
+    const fromRect = fromEl.getBoundingClientRect();
+    const toRect = toEl.getBoundingClientRect();
+    const fx = fromRect.left + fromRect.width/2 - wrapRect.left;
+    const fy = fromRect.top + fromRect.height/2 - wrapRect.top;
+    const tx = toRect.left + toRect.width/2 - wrapRect.left;
+    const ty = toRect.top + toRect.height/2 - wrapRect.top;
+
+    const flyer = document.createElement('div');
+    flyer.className = 'flying-ticket' + (opts.rejected ? ' rejected' : '');
+    flyer.innerHTML = `<span>${icon}</span><span>${label}</span>`;
+    flyer.style.transform = `translate(${fx}px, ${fy}px) translate(-50%,-50%)`;
+    layer.appendChild(flyer);
+
+    requestAnimationFrame(()=>{
+      flyer.style.transition = 'transform 500ms ease, opacity 400ms ease, background 200ms ease';
+      if(opts.rejected){
+        const midX = fx + (tx - fx) * 0.32;
+        const midY = fy + (ty - fy) * 0.32;
+        flyer.style.transform = `translate(${midX}px, ${midY}px) translate(-50%,-50%)`;
+        setTimeout(()=>{
+          flyer.classList.add('rejected-flash');
+          flyer.style.transform = `translate(${fx}px, ${fy}px) translate(-50%,-50%)`;
+          flyer.style.opacity = '0';
+        }, 300);
+      } else {
+        flyer.style.transform = `translate(${tx}px, ${ty}px) translate(-50%,-50%)`;
+      }
+    });
+    setTimeout(()=> flyer.remove(), opts.rejected ? 850 : 600);
+  }
+
+  function pulseCustomers(){
+    const el = document.getElementById('customer-icons');
+    el.classList.add('pulse');
+    setTimeout(()=>el.classList.remove('pulse'), 200);
+  }
+
+  /* ---------------- core simulation ---------------- */
+  function spawnOrderAttempt(){
+    orderCounter++;
+    const type = randomOrderType();
+    const order = {id:'ord-'+orderCounter, num:orderCounter, name:type.name, icon:type.icon};
+    stats.arrived++;
+    pulseCustomers();
+
+    const customersEl = document.getElementById('customers-col');
+    const bufferEl = document.getElementById('buffer-col');
+
+    if(buffer.length >= CAPACITY){
+      stats.rejected++;
+      flyTicket(customersEl, bufferEl, order.icon, 'Order '+order.num, {rejected:true});
+      bannerOverrideText = 'Buffer Full! The processor cannot accept more incoming data until space becomes available.';
+      bannerOverrideTicks = 1800;
+    } else {
+      buffer.push(order);
+      flyTicket(customersEl, bufferEl, order.icon, 'Order '+order.num, {});
+      renderBuffer();
+    }
+  }
+
+  function startCooking(){
+    const bufferEl = document.getElementById('buffer-col');
+    const chefEl = document.getElementById('chef-col');
+    currentCooking = buffer.shift();
+    cookDuration = cookDurationMs();
+    cookRemaining = cookDuration;
+    flyTicket(bufferEl, chefEl, currentCooking.icon, 'Order '+currentCooking.num, {});
+    renderBuffer();
+    renderChef();
+  }
+
+  function finishCooking(){
+    const chefEl = document.getElementById('chef-col');
+    const servingEl = document.getElementById('serving-col');
+    const done = currentCooking;
+    currentCooking = null;
+    stats.served++;
+    flyTicket(chefEl, servingEl, done.icon, 'Order '+done.num, {});
+    servingItems.push({order:done, remaining:2600});
+    renderServing();
+    renderChef();
+  }
+
+  function tick(){
+    arrivalCountdown -= TICK_MS;
+    if(arrivalCountdown <= 0){
+      spawnOrderAttempt();
+      arrivalCountdown = arrivalIntervalMs() * (0.85 + Math.random()*0.3);
+    }
+
+    if(currentCooking){
+      cookRemaining -= TICK_MS;
+      updateProgressBar();
+      if(cookRemaining <= 0) finishCooking();
+    } else if(buffer.length > 0){
+      startCooking();
+    }
+
+    if(bannerOverrideTicks > 0){
+      bannerOverrideTicks -= TICK_MS;
+      if(bannerOverrideTicks <= 0) bannerOverrideText = null;
+    }
+
+    servingItems.forEach(si => si.remaining -= TICK_MS);
+    const expired = servingItems.some(si => si.remaining <= 0);
+    servingItems = servingItems.filter(si => si.remaining > -400);
+    if(expired) renderServing();
+
+    updateBanner();
+    updateStatusPanel();
+    updateStats();
+    prevBufferLength = buffer.length;
+  }
+
+  /* ---------------- rendering ---------------- */
+  function renderBuffer(){
+    const wrap = document.getElementById('buffer-slots');
+    wrap.innerHTML = '';
+    wrap.classList.toggle('full', buffer.length >= CAPACITY);
+    for(let i=0; i<CAPACITY; i++){
+      const slot = document.createElement('div');
+      const order = buffer[i];
+      if(order){
+        slot.className = 'buffer-slot filled';
+        slot.id = 'buffer-slot-' + i;
+        slot.innerHTML = `<span>${order.icon}</span><span>Order ${order.num} – ${order.name}</span>`;
+      } else {
+        slot.className = 'buffer-slot';
+        slot.textContent = 'empty';
+      }
+      wrap.appendChild(slot);
+    }
+    document.getElementById('buffer-fill-note').textContent = `${buffer.length} / ${CAPACITY} slots used`;
+  }
+
+  function renderChef(){
+    const taskEl = document.getElementById('chef-task');
+    if(currentCooking){
+      taskEl.innerHTML = `Currently Cooking:<br><strong style="color:var(--text);">${currentCooking.icon} ${currentCooking.name}</strong>`;
+    } else {
+      taskEl.textContent = 'Idle — waiting for orders.';
+      document.getElementById('progress-fill').style.width = '0%';
+    }
+  }
+
+  function updateProgressBar(){
+    const pct = cookDuration > 0 ? Math.max(0, Math.min(100, (1 - cookRemaining/cookDuration) * 100)) : 0;
+    document.getElementById('progress-fill').style.width = pct + '%';
+  }
+
+  function renderServing(){
+    const wrap = document.getElementById('serving-items');
+    wrap.innerHTML = '';
+    if(servingItems.length === 0){
+      wrap.innerHTML = '<div class="serving-empty">Finished meals appear here.</div>';
+      return;
+    }
+    servingItems.forEach(si=>{
+      const item = document.createElement('div');
+      item.className = 'serving-item' + (si.remaining <= 0 ? ' fading' : '');
+      item.innerHTML = `<span>${si.order.icon}</span><span>Order ${si.order.num} – ${si.order.name}</span>`;
+      wrap.appendChild(item);
+    });
+  }
+
+  function updateBanner(){
+    const banner = document.getElementById('scenario-banner');
+    let text, cls = '';
+
+    if(bannerOverrideText){
+      text = bannerOverrideText;
+      cls = 'warn';
+    } else if(buffer.length === CAPACITY){
+      text = 'Buffer Full! The processor cannot accept more incoming data until space becomes available.';
+      cls = 'warn';
+    } else if(buffer.length === 0){
+      text = 'The chef is keeping up with incoming orders.';
+      cls = 'good';
+      lastMidBanner = text;
+    } else {
+      const trend = buffer.length - prevBufferLength;
+      if(trend > 0){
+        text = 'The chef cannot process orders as quickly as they arrive.';
+        lastMidBanner = text;
+      } else if(trend < 0){
+        text = 'The processor has caught up and the buffer is clearing.';
+        lastMidBanner = text;
+      } else {
+        text = lastMidBanner;
+      }
+    }
+
+    banner.textContent = text;
+    banner.classList.remove('warn','good');
+    if(cls) banner.classList.add(cls);
+  }
+
+  function updateStatusPanel(){
+    const list = document.getElementById('status-list');
+    list.querySelectorAll('.status-item').forEach(el=>{
+      const def = STATUS_DEFS.find(d=>d.id === el.dataset.id);
+      el.classList.toggle('active', def ? def.test() : false);
+    });
+  }
+
+  function renderStatusList(){
+    const list = document.getElementById('status-list');
+    list.innerHTML = '';
+    STATUS_DEFS.forEach(def=>{
+      const item = document.createElement('div');
+      item.className = 'status-item';
+      item.dataset.id = def.id;
+      item.innerHTML = `<span class="status-label">${def.label}</span><span class="status-desc">${def.desc}</span>`;
+      list.appendChild(item);
+    });
+  }
+
+  function updateStats(){
+    const grid = document.getElementById('stats-grid');
+    const rows = [
+      ['Orders Arrived', stats.arrived, '🧾'],
+      ['Orders Served', stats.served, '✅'],
+      ['Orders Turned Away', stats.rejected, '🚫'],
+      ['Currently Waiting', buffer.length, '⏳'],
+    ];
+    grid.innerHTML = '';
+    rows.forEach(([label,val,icon])=>{
+      const cell = document.createElement('div');
+      cell.className = 'stat-cell';
+      cell.innerHTML = `<span class="stat-icon">${icon}</span><span class="stat-value mono">${val}</span><span class="stat-label">${label}</span>`;
+      grid.appendChild(cell);
+    });
+  }
+
+  /* ---------------- controls ---------------- */
+  document.getElementById('btn-start').addEventListener('click', ()=>{
+    if(running) return;
+    running = true;
+    if(arrivalCountdown <= 0) arrivalCountdown = arrivalIntervalMs();
+    intervalHandle = setInterval(tick, TICK_MS);
+    document.getElementById('btn-start').disabled = true;
+    document.getElementById('btn-pause').disabled = false;
+    document.getElementById('scenario-banner').textContent = 'Simulation running…';
+  });
+
+  document.getElementById('btn-pause').addEventListener('click', ()=>{
+    if(!running) return;
+    running = false;
+    clearInterval(intervalHandle);
+    intervalHandle = null;
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-pause').disabled = true;
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', ()=>{
+    running = false;
+    clearInterval(intervalHandle);
+    intervalHandle = null;
+    arrivalCountdown = 0; cookRemaining = 0; cookDuration = 0;
+    currentCooking = null; buffer = []; servingItems = [];
+    orderCounter = 0; stats = {arrived:0, served:0, rejected:0};
+    bannerOverrideText = null; bannerOverrideTicks = 0;
+    lastMidBanner = 'The chef is keeping up with incoming orders.';
+    prevBufferLength = 0;
+
+    renderBuffer(); renderChef(); renderServing(); updateStats(); updateStatusPanel();
+    document.getElementById('scenario-banner').textContent = 'Press Start to begin the simulation.';
+    document.getElementById('scenario-banner').classList.remove('warn','good');
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-pause').disabled = true;
+  });
+
+  /* ---------------- init ---------------- */
+  renderStatusList();
+  renderBuffer();
+  renderChef();
+  renderServing();
+  updateStats();
+  updateStatusPanel();
+})();
+</script>
+</body>
+</html>

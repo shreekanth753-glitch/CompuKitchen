@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recipe to Binary: Assembly Language and Machine Code</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#141F1A;
+    --bg-tile:#182620;
+    --surface:#20302A;
+    --surface-2:#293D34;
+    --border:rgba(242,237,228,0.14);
+    --border-strong:rgba(242,237,228,0.26);
+    --text:#F2EDE4;
+    --text-dim:#AEBDB3;
+    --copper:#C9793E;
+    --copper-light:#E8935B;
+    --teal:#4FD1C5;
+    --gold:#F2C14E;
+    --danger:#E4664A;
+    --radius:16px;
+    --radius-sm:10px;
+    --shadow:0 14px 34px rgba(0,0,0,0.4);
+    --font-display:'Fraunces', serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 42px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 42px),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  button, textarea{font-family:inherit;}
+  :focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
+  .mono{font-family:var(--font-mono);}
+
+  .page{max-width:1320px; margin:0 auto; padding:2.5rem 1.5rem 4rem;}
+
+  /* ---------- SITE NAV ---------- */
+  .site-nav{position:sticky; top:0; z-index:200; background:rgba(32,48,42,0.9); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border-bottom:1px solid var(--border);}
+  .site-nav-inner{max-width:1320px; margin:0 auto; padding:0.8rem 1.5rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;}
+  .site-nav-brand{font-family:var(--font-display); font-weight:600; font-size:0.98rem; color:var(--text); white-space:nowrap;}
+  .site-nav-links{display:flex; gap:0.25rem; flex-wrap:wrap;}
+  .site-nav-link{font-size:0.8rem; font-weight:500; color:var(--text-dim); padding:0.42rem 0.7rem; border-radius:8px; transition:color .15s, background .15s; white-space:nowrap;}
+  .site-nav-link:hover{color:var(--text); background:var(--surface-2);}
+  .site-nav-link.active{color:var(--gold); background:rgba(242,193,78,0.12); font-weight:600;}
+
+  /* ---------- HERO ---------- */
+  .hero{text-align:center; max-width:800px; margin:0 auto 2rem;}
+  .eyebrow{font-family:var(--font-mono); letter-spacing:0.14em; font-size:12px; color:var(--copper-light); text-transform:uppercase; margin:0 0 0.9rem;}
+  .hero h1{font-family:var(--font-display); font-weight:600; font-size:clamp(1.8rem, 4vw, 2.8rem); line-height:1.14; margin:0 0 0.9rem; letter-spacing:-0.01em;}
+  .hero-sub{color:var(--text-dim); font-size:1rem; margin:0 auto;}
+
+  /* ---------- CARD ---------- */
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:1.1rem 1.15rem; box-shadow:var(--shadow);}
+  .card h3{margin:0 0 0.6rem; font-family:var(--font-display); font-size:0.96rem; font-weight:600; display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;}
+  .card-tag{font-family:var(--font-mono); font-size:0.62rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.04em; background:var(--surface-2); padding:0.15rem 0.4rem; border-radius:999px;}
+  .placeholder{color:var(--text-dim); font-size:0.82rem; margin:0;}
+
+  /* ---------- TOOLBAR ---------- */
+  .toolbar{display:flex; align-items:center; gap:1rem; flex-wrap:wrap; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:0.85rem 1.25rem; margin-bottom:1rem;}
+  .toolbar-group{display:flex; gap:0.5rem; flex-wrap:wrap;}
+  .tool-btn{background:var(--surface-2); color:var(--text); border:1px solid var(--border-strong); border-radius:8px; padding:0.5rem 0.9rem; font-size:0.85rem; cursor:pointer; transition:background .15s, border-color .15s;}
+  .tool-btn:hover:not(:disabled){background:#33473C;}
+  .tool-btn:disabled{opacity:0.35; cursor:not-allowed;}
+  .tool-btn-primary{border-color:var(--copper-light); color:var(--copper-light); font-weight:600;}
+  .toolbar-status{font-family:var(--font-mono); font-size:0.76rem; color:var(--text-dim); margin-left:auto;}
+
+  /* ---------- INFO BANNER ---------- */
+  .info-banner{background:var(--surface-2); border:1px solid var(--border-strong); border-radius:var(--radius-sm); padding:0.75rem 1rem; font-size:0.86rem; text-align:center; margin-bottom:1.1rem; transition:border-color .3s, color .3s;}
+  .info-banner.warn{border-color:var(--danger); color:var(--danger);}
+  .info-banner.good{border-color:var(--teal); color:var(--teal);}
+
+  /* ---------- THREE COLUMN ---------- */
+  .translate-layout{display:grid; grid-template-columns:320px 1fr 300px; gap:1.1rem; align-items:start; margin-bottom:1.1rem;}
+
+  #recipe-input{
+    width:100%; min-height:220px; background:var(--surface-2); border:1px solid var(--border-strong);
+    border-radius:10px; color:var(--text); padding:0.75rem 0.85rem; font-family:var(--font-mono);
+    font-size:0.82rem; line-height:1.6; resize:vertical;
+  }
+  #recipe-input:disabled{opacity:0.55;}
+  .recipe-note{font-size:0.72rem; color:var(--text-dim); margin-top:0.5rem;}
+
+  .assembler-box{
+    background:var(--bg-tile); border:1px dashed var(--border-strong); border-radius:var(--radius-sm);
+    padding:1.5rem 1rem; min-height:260px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.6rem; text-align:center;
+    position:relative;
+  }
+  .assembler-icon{font-size:2.2rem;}
+  .assembler-line{font-family:var(--font-mono); font-size:0.95rem;}
+  .assembler-arrow{font-size:1.2rem; color:var(--text-dim);}
+  .assembler-binary{font-family:var(--font-mono); font-size:1.05rem; color:var(--gold); font-weight:600; letter-spacing:0.05em;}
+  .flight-layer{position:absolute; inset:0; pointer-events:none; z-index:30; overflow:visible;}
+  .flying-ticket{position:absolute; top:0; left:0; background:#F2EDE4; color:#20302A; border-radius:6px; padding:0.3rem 0.55rem; font-family:var(--font-mono); font-size:0.68rem; font-weight:600; white-space:nowrap; box-shadow:0 8px 18px rgba(0,0,0,0.4); border:1px dashed var(--copper);}
+
+  .machine-list{display:flex; flex-direction:column; gap:0.4rem; max-height:260px; overflow-y:auto;}
+  .machine-row{
+    font-family:var(--font-mono); font-size:0.82rem; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:0.45rem 0.6rem; display:flex; justify-content:space-between; gap:0.5rem;
+    transition:border-color .2s, background .2s;
+  }
+  .machine-row .addr{color:var(--text-dim); font-size:0.68rem;}
+  .machine-row.current{border-color:var(--gold); background:rgba(242,193,78,0.14);}
+  .machine-row.done{opacity:0.55;}
+
+  /* ---------- KITCHEN EXECUTION ---------- */
+  .kitchen-card{margin-bottom:1.1rem;}
+  .kitchen-row{display:flex; gap:0.6rem; flex-wrap:wrap; justify-content:center; padding:0.5rem;}
+  .kb-node{background:var(--bg-tile); border:1px solid var(--border-strong); border-radius:12px; padding:0.75rem 0.85rem; text-align:center; min-width:104px; transition:border-color .15s, box-shadow .15s;}
+  .kb-node-icon{font-size:1.6rem;}
+  .kb-node-label{font-size:0.7rem; color:var(--text-dim); margin-top:0.3rem;}
+  .kb-node-sub{font-size:0.6rem; color:var(--text-dim); margin-top:0.15rem; font-family:var(--font-mono);}
+  @keyframes glowPulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(242,193,78,0.45); } 50%{ box-shadow:0 0 22px 4px rgba(242,193,78,0.55); } }
+  .kb-node.glow-active{border-color:var(--gold) !important; animation:glowPulse 1.15s ease-in-out infinite;}
+  .kitchen-action{text-align:center; font-size:0.88rem; margin-top:0.7rem; color:var(--text-dim);}
+  .kitchen-action strong{color:var(--text);}
+  .recipe-blind-note{text-align:center; font-size:0.72rem; color:var(--danger); margin-top:0.3rem;}
+
+  /* ---------- LEARNING TABLE ---------- */
+  .learning-section{margin-top:1.5rem;}
+  .learning-section h2{font-family:var(--font-display); font-weight:600; font-size:1.35rem; margin:0 0 1rem; text-align:center;}
+  .compare-table-wrap{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:1rem; box-shadow:var(--shadow); overflow-x:auto;}
+  table.compare-table{width:100%; border-collapse:collapse; font-size:0.85rem; min-width:420px;}
+  .compare-table th, .compare-table td{text-align:left; padding:0.6rem 0.75rem; border-bottom:1px solid var(--border);}
+  .compare-table th{font-family:var(--font-mono); font-size:0.7rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-dim); font-weight:600;}
+  .compare-table td.code-col{font-family:var(--font-mono); color:var(--gold);}
+  .learning-note{text-align:center; font-size:0.84rem; color:var(--text-dim); margin-top:0.9rem; max-width:640px; margin-left:auto; margin-right:auto;}
+
+  /* ---------- BOTTOM EXPLAINER ---------- */
+  .assembly-section{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:1.75rem; margin-top:1.25rem; box-shadow:var(--shadow);}
+  .assembly-section .eyebrow{text-align:left; margin-bottom:0.6rem;}
+  .assembly-section h2{font-family:var(--font-display); font-weight:600; font-size:1.5rem; margin:0 0 1rem; letter-spacing:-0.01em;}
+  .assembly-grid{display:grid; grid-template-columns:1.2fr 1fr; gap:1.75rem; align-items:start;}
+  .assembly-copy p{color:var(--text-dim); font-size:0.94rem; margin:0 0 0.9rem;}
+  .assembly-copy p:last-child{margin-bottom:0;}
+  .assembly-copy strong{color:var(--text); font-weight:600;}
+  .assembly-points{display:flex; flex-direction:column; gap:0.75rem;}
+  .assembly-point{background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:0.75rem 0.9rem;}
+  .assembly-point-head{display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem;}
+  .assembly-point-icon{font-size:1.05rem;}
+  .assembly-point-title{font-weight:600; font-size:0.85rem;}
+  .assembly-point-tag{font-family:var(--font-mono); font-size:0.64rem; color:var(--copper-light); text-transform:uppercase; letter-spacing:0.04em; margin-left:auto;}
+  .assembly-point-desc{font-size:0.8rem; color:var(--text-dim); line-height:1.45;}
+
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width:1150px){
+    .translate-layout{grid-template-columns:1fr;}
+    .assembly-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="site-nav-inner">
+    <a href="index.html" class="site-nav-brand">CompuKitchen</a>
+    <div class="site-nav-links">
+      <a href="index.html" class="site-nav-link">Home</a>
+      <a href="fetch-decode-execute-kitchen.html" class="site-nav-link">CPU Kitchen</a>
+      <a href="network-builder.html" class="site-nav-link">Network Builder</a>
+      <a href="packet-postal-simulator.html" class="site-nav-link">Packet Post</a>
+      <a href="buffer-kitchen-simulator.html" class="site-nav-link">Buffers</a>
+      <a href="cloud-kitchen-simulator.html" class="site-nav-link">Cloud Kitchen</a>
+      <a href="interrupt-kitchen-simulator.html" class="site-nav-link">Interrupts</a>
+      <a href="compression-kitchen-simulator.html" class="site-nav-link">Compression</a>
+      <a href="assembly-kitchen-simulator.html" class="site-nav-link active">Assembly</a>
+    </div>
+  </div>
+</nav>
+
+<div class="page">
+
+  <header class="hero">
+    <p class="eyebrow">The chef never reads the recipe book</p>
+    <h1>Recipe to Binary: Assembly Language and Machine Code</h1>
+    <p class="hero-sub">Write a recipe in readable cooking commands, watch the Assembler translate every line into binary, then hand it to a chef who can only follow the 1s and 0s.</p>
+  </header>
+
+  <section class="toolbar">
+    <div class="toolbar-group">
+      <button class="tool-btn tool-btn-primary" id="btn-assemble">🛠️ Assemble</button>
+      <button class="tool-btn" id="btn-execute" disabled>▶ Execute</button>
+      <button class="tool-btn" id="btn-prev" disabled>⟨ Previous Instruction</button>
+      <button class="tool-btn" id="btn-next" disabled>Next Instruction ⟩</button>
+      <button class="tool-btn" id="btn-reset">↺ Reset</button>
+    </div>
+    <div class="toolbar-status" id="toolbar-status">Edit the recipe, then press Assemble.</div>
+  </section>
+
+  <div class="info-banner" id="info-banner">When programmers write assembly language, they use readable words like CHOP or FRY.</div>
+
+  <div class="translate-layout">
+
+    <div class="card">
+      <h3>Recipe Book <span class="card-tag">Assembly Language</span></h3>
+      <textarea id="recipe-input" spellcheck="false">GET Tomato
+GET Onion
+CHOP Tomato
+CHOP Onion
+FRY Tomato
+FRY Onion
+MIX
+SERVE</textarea>
+      <p class="recipe-note">Each line is one assembly instruction. Edit it freely, then press Assemble — the Assembler will translate whatever you write.</p>
+    </div>
+
+    <div class="card">
+      <h3>Assembler <span class="card-tag">Translator</span></h3>
+      <div class="assembler-box" id="assembler-box">
+        <div class="assembler-icon">🛠️</div>
+        <p class="placeholder">Press Assemble to translate the recipe, one instruction at a time.</p>
+        <div class="flight-layer" id="flight-layer"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Machine Code <span class="card-tag">Binary</span></h3>
+      <div class="machine-list" id="machine-list">
+        <p class="placeholder">Binary instructions will appear here after assembly.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="card kitchen-card">
+    <h3>Kitchen Execution <span class="card-tag">Runtime</span></h3>
+    <div class="kitchen-row" id="kitchen-row">
+      <div class="kb-node" id="node-pantry"><div class="kb-node-icon">🥬</div><div class="kb-node-label">Pantry</div><div class="kb-node-sub">Memory</div></div>
+      <div class="kb-node" id="node-chef"><div class="kb-node-icon">👨‍🍳</div><div class="kb-node-label">Chef</div><div class="kb-node-sub">CPU</div></div>
+      <div class="kb-node" id="node-board"><div class="kb-node-icon">🔪</div><div class="kb-node-label">Chopping Board</div><div class="kb-node-sub">ALU</div></div>
+      <div class="kb-node" id="node-stove"><div class="kb-node-icon">🔥</div><div class="kb-node-label">Stove</div><div class="kb-node-sub">ALU</div></div>
+      <div class="kb-node" id="node-counter"><div class="kb-node-icon">🍽️</div><div class="kb-node-label">Serving Counter</div><div class="kb-node-sub">Output</div></div>
+    </div>
+    <div class="kitchen-action" id="kitchen-action">Press Execute to begin. The chef reads only the Machine Code panel on the right.</div>
+    <div class="recipe-blind-note" id="recipe-blind-note" style="visibility:hidden;">The chef cannot read the Recipe Book. Only the binary machine code is understood.</div>
+  </div>
+
+  <section class="learning-section">
+    <h2>Learning Section</h2>
+    <div class="compare-table-wrap">
+      <table class="compare-table">
+        <thead><tr><th>Recipe (Assembly Language)</th><th>Binary (Machine Code)</th></tr></thead>
+        <tbody>
+          <tr><td>GET Tomato</td><td class="code-col">00010101</td></tr>
+          <tr><td>CHOP Tomato</td><td class="code-col">00101011</td></tr>
+          <tr><td>FRY Tomato</td><td class="code-col">01001110</td></tr>
+          <tr><td>MIX</td><td class="code-col">01110001</td></tr>
+          <tr><td>SERVE</td><td class="code-col">11110000</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="learning-note">Every assembly instruction has exactly one corresponding machine code instruction — the Assembler's whole job is performing that lookup, instruction by instruction, with nothing added or guessed.</p>
+  </section>
+
+  <section class="assembly-section">
+    <p class="eyebrow">Why the recipe book actually works as a model</p>
+    <h2>Assembly Language, and How the Kitchen Translates It</h2>
+    <div class="assembly-grid">
+      <div class="assembly-copy">
+        <p><strong>Machine code</strong> is the only language a CPU actually executes: raw binary instructions, each one a specific pattern of 1s and 0s that maps directly to a hardwired operation the processor knows how to perform. No CPU has ever "understood" a word like <code>CHOP</code> or <code>ADD</code> — it only recognizes bit patterns.</p>
+        <p><strong>Assembly language</strong> exists purely for humans. It gives every one of those binary patterns a short, readable mnemonic — <code>GET</code>, <code>FRY</code>, <code>MIX</code> — so a programmer can write and read instructions without memorizing binary. Critically, assembly is a <em>direct</em> stand-in for machine code: every assembly instruction corresponds to exactly one machine code instruction, nothing more, nothing less. That one-to-one relationship is what this simulation's Learning Section table is showing.</p>
+        <p>The <strong>Assembler</strong> is the program that performs that translation, instruction by instruction, before the CPU ever sees the program. It's a simple, mechanical lookup — turn <code>CHOP Tomato</code> into <code>00101011</code> — with no interpretation or cleverness involved, which is exactly why the translation in this simulation happens one line at a time, the same way a real assembler works through a source file top to bottom.</p>
+        <p>This is different from a compiler translating a high-level language like Python or C, where one line of source code can expand into many machine instructions. Assembly's whole design philosophy is staying close enough to the hardware that the mapping stays 1-to-1 — which is exactly why the chef in this kitchen can never read the Recipe Book directly. By the time anything reaches the chef, it has to already be machine code.</p>
+      </div>
+      <div class="assembly-points">
+        <div class="assembly-point">
+          <div class="assembly-point-head"><span class="assembly-point-icon">🔤</span><span class="assembly-point-title">Mnemonics</span><span class="assembly-point-tag">human-readable stand-ins</span></div>
+          <div class="assembly-point-desc">Words like CHOP and FRY exist only to make binary instructions readable to people — the CPU never sees them.</div>
+        </div>
+        <div class="assembly-point">
+          <div class="assembly-point-head"><span class="assembly-point-icon">🔁</span><span class="assembly-point-title">One-to-One Mapping</span><span class="assembly-point-tag">unlike a compiler</span></div>
+          <div class="assembly-point-desc">Every assembly instruction becomes exactly one machine code instruction — a much stricter relationship than higher-level languages have with their compiled output.</div>
+        </div>
+        <div class="assembly-point">
+          <div class="assembly-point-head"><span class="assembly-point-icon">🛠️</span><span class="assembly-point-title">The Assembler</span><span class="assembly-point-tag">mechanical lookup</span></div>
+          <div class="assembly-point-desc">Assembling is simple substitution, not interpretation — each mnemonic is swapped for its binary equivalent, one line at a time.</div>
+        </div>
+        <div class="assembly-point">
+          <div class="assembly-point-head"><span class="assembly-point-icon">🙈</span><span class="assembly-point-title">CPU Blindness</span><span class="assembly-point-tag">binary only</span></div>
+          <div class="assembly-point-desc">The processor never executes assembly language directly — only the machine code the assembler produced from it, exactly like the chef and the recipe book.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  const KNOWN_CODES = {
+    'GET TOMATO':'00010101',
+    'GET ONION':'00010010',
+    'CHOP TOMATO':'00101011',
+    'CHOP ONION':'00101100',
+    'FRY TOMATO':'01001110',
+    'FRY ONION':'01001111',
+    'MIX':'01110001',
+    'SERVE':'11110000',
+  };
+
+  const STATION_FOR_VERB = {
+    GET:'node-pantry',
+    CHOP:'node-board',
+    FRY:'node-stove',
+    MIX:'node-board',
+    SERVE:'node-counter',
+  };
+  const ACTION_TEXT = {
+    GET:(operand)=>`Chef fetches ${operand || 'the ingredient'} from the pantry.`,
+    CHOP:(operand)=>`Chef chops ${operand || 'the ingredient'} on the board.`,
+    FRY:(operand)=>`Chef fries ${operand || 'the ingredient'} on the stove.`,
+    MIX:()=>`Chef mixes everything together.`,
+    SERVE:()=>`Chef serves the finished meal at the counter.`,
+  };
+
+  function hashCode(str){
+    let hash = 0;
+    for(let i=0;i<str.length;i++){ hash = (hash*31 + str.charCodeAt(i)) >>> 0; }
+    return (hash % 256).toString(2).padStart(8,'0');
+  }
+
+  function codeFor(line){
+    const key = line.trim().toUpperCase();
+    if(KNOWN_CODES[key]) return KNOWN_CODES[key];
+    return hashCode(key);
+  }
+
+  function parseLine(line){
+    const trimmed = line.trim();
+    const parts = trimmed.split(/\s+/);
+    const verb = (parts[0] || '').toUpperCase();
+    const operand = parts.slice(1).join(' ');
+    return {text:trimmed, verb, operand, code:codeFor(trimmed)};
+  }
+
+  let instructions = [];
+  let assembling = false;
+  let assembleTimer = null;
+  let assembled = false;
+  let execIndex = -1;
+  let executing = false;
+
+  function setBanner(text, cls){
+    const el = document.getElementById('info-banner');
+    el.textContent = text;
+    el.classList.remove('warn','good');
+    if(cls) el.classList.add(cls);
+  }
+
+  function flyTicket(fromEl, toEl, label){
+    const layer = document.getElementById('flight-layer');
+    const wrap = document.getElementById('assembler-box');
+    if(!fromEl || !toEl || !layer || !wrap) return;
+    const wrapRect = wrap.getBoundingClientRect();
+    const fromRect = fromEl.getBoundingClientRect();
+    const toRect = toEl.getBoundingClientRect();
+    const fx = fromRect.left + fromRect.width/2 - wrapRect.left;
+    const fy = fromRect.top + fromRect.height/2 - wrapRect.top;
+    const tx = toRect.left + toRect.width/2 - wrapRect.left;
+    const ty = toRect.top + toRect.height/2 - wrapRect.top;
+    const flyer = document.createElement('div');
+    flyer.className = 'flying-ticket';
+    flyer.textContent = label;
+    flyer.style.transform = `translate(${fx}px, ${fy}px) translate(-50%,-50%)`;
+    layer.appendChild(flyer);
+    requestAnimationFrame(()=>{
+      flyer.style.transition = 'transform 480ms ease, opacity 400ms ease';
+      flyer.style.transform = `translate(${tx}px, ${ty}px) translate(-50%,-50%)`;
+    });
+    setTimeout(()=>flyer.remove(), 560);
+  }
+
+  function updateToolbar(){
+    document.getElementById('btn-assemble').disabled = assembling || (assembled && executing);
+    document.getElementById('btn-execute').disabled = !assembled || executing;
+    document.getElementById('btn-prev').disabled = !executing || execIndex <= 0;
+    document.getElementById('btn-next').disabled = !executing || execIndex >= instructions.length - 1;
+    document.getElementById('recipe-input').disabled = assembling || assembled;
+
+    document.getElementById('toolbar-status').textContent =
+      assembling ? 'Assembling…' :
+      executing ? `Executing instruction ${execIndex+1} / ${instructions.length}` :
+      assembled ? 'Assembled. Press Execute to run it in the kitchen.' :
+      'Edit the recipe, then press Assemble.';
+  }
+
+  /* ---------------- Assemble ---------------- */
+  function assemble(){
+    const raw = document.getElementById('recipe-input').value;
+    const lines = raw.split('\n').map(l=>l.trim()).filter(l=>l.length>0);
+    if(lines.length === 0){
+      setBanner('Write at least one instruction in the Recipe Book first.', 'warn');
+      return;
+    }
+    instructions = lines.map(parseLine);
+    assembled = false;
+    assembling = true;
+    execIndex = -1;
+    executing = false;
+
+    document.getElementById('machine-list').innerHTML = '';
+    document.getElementById('assembler-box').querySelector('.placeholder')?.remove();
+    document.getElementById('kitchen-action').textContent = 'Press Execute to begin. The chef reads only the Machine Code panel on the right.';
+    document.getElementById('recipe-blind-note').style.visibility = 'hidden';
+    document.querySelectorAll('.kb-node').forEach(n=>n.classList.remove('glow-active'));
+
+    setBanner('The assembler translates these instructions into binary machine code.');
+    updateToolbar();
+
+    let i = 0;
+    assembleTimer = setInterval(()=>{
+      if(i >= instructions.length){
+        clearInterval(assembleTimer);
+        assembleTimer = null;
+        assembling = false;
+        assembled = true;
+        document.getElementById('assembler-box').innerHTML = `
+          <div class="assembler-icon">✅</div>
+          <p class="placeholder">Assembly complete — ${instructions.length} instruction${instructions.length===1?'':'s'} translated.</p>
+          <div class="flight-layer" id="flight-layer"></div>
+        `;
+        setBanner('The CPU cannot understand assembly language directly. It only executes the machine code produced by the assembler.');
+        updateToolbar();
+        return;
+      }
+      const instr = instructions[i];
+      const box = document.getElementById('assembler-box');
+      box.innerHTML = `
+        <div class="assembler-line mono">${instr.text || '(blank)'}</div>
+        <div class="assembler-arrow">↓</div>
+        <div class="assembler-binary">${instr.code}</div>
+        <div class="flight-layer" id="flight-layer"></div>
+      `;
+      const list = document.getElementById('machine-list');
+      const row = document.createElement('div');
+      row.className = 'machine-row';
+      row.id = 'mrow-' + i;
+      row.innerHTML = `<span class="addr mono">#${i+1}</span><span class="mono">${instr.code}</span>`;
+      list.appendChild(row);
+      list.scrollTop = list.scrollHeight;
+      flyTicket(box.querySelector('.assembler-binary'), row, instr.code);
+      i++;
+    }, 650);
+  }
+
+  /* ---------------- Execute ---------------- */
+  function startExecution(){
+    if(!assembled || instructions.length===0) return;
+    executing = true;
+    execIndex = 0;
+    document.getElementById('recipe-blind-note').style.visibility = 'visible';
+    showExecStep();
+    updateToolbar();
+  }
+
+  function showExecStep(){
+    document.querySelectorAll('.kb-node').forEach(n=>n.classList.remove('glow-active'));
+    document.querySelectorAll('.machine-row').forEach(r=>r.classList.remove('current'));
+
+    const instr = instructions[execIndex];
+    const row = document.getElementById('mrow-' + execIndex);
+    if(row){ row.classList.add('current'); row.scrollIntoView({block:'nearest'}); }
+
+    const stationId = STATION_FOR_VERB[instr.verb] || 'node-board';
+    document.getElementById('node-chef').classList.add('glow-active');
+    document.getElementById(stationId).classList.add('glow-active');
+
+    const actionFn = ACTION_TEXT[instr.verb];
+    const actionText = actionFn ? actionFn(instr.operand) : `Chef performs a custom action for binary ${instr.code}.`;
+    document.getElementById('kitchen-action').innerHTML = `Binary: <strong class="mono">${instr.code}</strong> — <strong>${actionText}</strong>`;
+
+    if(execIndex === instructions.length - 1){
+      setBanner('Meal complete! The chef followed only the binary — never the recipe book.', 'good');
+    } else {
+      setBanner('The CPU executes one machine code instruction at a time, in order.');
+    }
+    updateToolbar();
+  }
+
+  document.getElementById('btn-assemble').addEventListener('click', assemble);
+  document.getElementById('btn-execute').addEventListener('click', startExecution);
+  document.getElementById('btn-next').addEventListener('click', ()=>{
+    if(!executing || execIndex >= instructions.length-1) return;
+    execIndex++;
+    showExecStep();
+  });
+  document.getElementById('btn-prev').addEventListener('click', ()=>{
+    if(!executing || execIndex <= 0) return;
+    execIndex--;
+    showExecStep();
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', ()=>{
+    if(assembleTimer){ clearInterval(assembleTimer); assembleTimer = null; }
+    instructions = []; assembling = false; assembled = false; execIndex = -1; executing = false;
+
+    document.getElementById('recipe-input').value =
+`GET Tomato
+GET Onion
+CHOP Tomato
+CHOP Onion
+FRY Tomato
+FRY Onion
+MIX
+SERVE`;
+    document.getElementById('recipe-input').disabled = false;
+    document.getElementById('assembler-box').innerHTML = `
+      <div class="assembler-icon">🛠️</div>
+      <p class="placeholder">Press Assemble to translate the recipe, one instruction at a time.</p>
+      <div class="flight-layer" id="flight-layer"></div>
+    `;
+    document.getElementById('machine-list').innerHTML = '<p class="placeholder">Binary instructions will appear here after assembly.</p>';
+    document.getElementById('kitchen-action').textContent = 'Press Execute to begin. The chef reads only the Machine Code panel on the right.';
+    document.getElementById('recipe-blind-note').style.visibility = 'hidden';
+    document.querySelectorAll('.kb-node').forEach(n=>n.classList.remove('glow-active'));
+    setBanner('When programmers write assembly language, they use readable words like CHOP or FRY.');
+    updateToolbar();
+  });
+
+  updateToolbar();
+})();
+</script>
+</body>
+</html>
